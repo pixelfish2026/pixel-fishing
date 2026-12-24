@@ -1054,6 +1054,44 @@ function _sceneSea(g) {
   for (let i = 0; i < 18; i++) g.fillRect(364 - Math.round((i / 18) * 14), 150 + i, Math.max(1, Math.round((i / 18) * 14)), 1);
 }
 
+/* 🚗 大坝上的小测车：沿坝顶从左往右开，车顶带着测量天线/小雷达 */
+function drawDamCar() {
+  if ((SPOTS[spotIdx] || SPOTS[0]).id !== 'dam') return;
+  const span = W + 120;
+  const cx = Math.round(((t * 22 + 80) % span) - 60);   // 车的左边 x（循环）
+  const gy = 47;                                         // 轮子着地 y（坝顶走道）
+  // 车影
+  ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(cx + 2, gy - 1, 42, 2);
+  // 车身
+  ctx.fillStyle = '#f2b02e'; ctx.fillRect(cx, gy - 12, 42, 8);
+  ctx.fillStyle = '#d99525'; ctx.fillRect(cx, gy - 5, 42, 2);
+  // 车顶驾驶舱
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(cx + 8, gy - 19, 22, 8);
+  // 车窗
+  ctx.fillStyle = '#a9e8ff'; ctx.fillRect(cx + 11, gy - 17, 7, 4); ctx.fillRect(cx + 20, gy - 17, 7, 4);
+  // 前灯 / 尾灯
+  ctx.fillStyle = '#fff7cc'; ctx.fillRect(cx + 40, gy - 11, 2, 2);
+  ctx.fillStyle = '#e05a4a'; ctx.fillRect(cx, gy - 11, 2, 2);
+  // 轮子
+  for (const wx of [cx + 10, cx + 32]) {
+    pixCircle(wx, gy - 4, 4, '#1f2933');
+    pixCircle(wx, gy - 4, 2, '#9fb0c0');
+  }
+  // 测量设备：天线杆 + 小雷达 + 闪烁灯
+  ctx.fillStyle = '#e8eef4'; ctx.fillRect(cx + 23, gy - 27, 2, 9);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(cx + 18, gy - 32, 12, 6);
+  ctx.fillStyle = '#8fd4ff'; ctx.fillRect(cx + 20, gy - 30, 8, 3);
+  ctx.fillStyle = '#ff6b6b'; ctx.fillRect(cx + 24, gy - 35, 2, 3);
+  ctx.fillStyle = Math.sin(t * 6) > 0 ? '#fff27a' : '#ff6b6b';
+  ctx.fillRect(cx + 4, gy - 18, 3, 3);
+  // 车身上的「测」字
+  ctx.fillStyle = '#6b4a00';
+  ctx.font = 'bold 7px "Microsoft YaHei", system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('测', cx + 21, gy - 5.5);
+  ctx.textAlign = 'start';
+}
+
 function buildSceneCache() {
   const sid = (SPOTS[spotIdx] || SPOTS[0]).id;
   // ① 天空层（只有天空渐变，之后好让太阳/月亮夹在天空和地表之间）
@@ -1923,6 +1961,7 @@ function frame(ts) {
   drawClouds();                                // 云
   drawSun();                                   // 太阳（在天空层：会被山/建筑挡住）
   ctx.drawImage(sceneCache, 0, 0, W, H);       // 地表层（山/建筑/水面/码头/小人；天空透明）
+  drawDamCar();                                // 🚗 大坝上的小测车
   drawWaterAnim();
   drawBubbles();
   drawShadows();
