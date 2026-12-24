@@ -261,6 +261,7 @@ body{margin:0;height:100%}
       <div class="stat">🎣 <b id="rodName">竹竿</b></div>
       <div class="stat">🧺 鱼篓 <b id="bagCount">0</b>/<span id="bagMax">20</span></div>
       <div class="stat">🏆 最大 <b id="bestCatch">—</b></div>
+      <div class="stat" onclick="openSpots()" style="cursor:pointer" title="换个钓鱼地点（影响咬钩速度和稀有鱼）">📍 <b id="spotName">小池塘</b></div>
     </div>
     <div class="hdrBtns">
       <button class="hdrBtn" id="btnPause" title="暂停 / 继续 (P)">⏸ 暂停</button>
@@ -607,6 +608,17 @@ const MOODS = [
   { name:'爆护', color:'#f472b6', mult:1.80, bite:[0.8, 1.7], shadows:12, big:0.62 },
 ];
 
+/* ---------- 📍 钓鱼地点（咬钩速度 / 稀有鱼加成 各不相同，有些免费有些要花钱） ---------- */
+const SPOTS = [
+  { id:'pond',  name:'小池塘', emoji:'🏞️', price:0,    bite:1.00, rare:0,   desc:'村口的小池塘 —— 鱼多，新手起步的好地方。' },
+  { id:'river', name:'河边',   emoji:'🌊', price:0,    bite:1.15, rare:0.1, desc:'河水哗哗响 —— 鱼来得快一点。' },
+  { id:'dam',   name:'大坝',   emoji:'🏗️', price:200,  bite:1.30, rare:0.3, desc:'大坝水深，大鱼多。' },
+  { id:'lake',  name:'高山湖', emoji:'🏔️', price:600,  bite:1.50, rare:0.6, desc:'山上的湖，水清，稀有鱼多。' },
+  { id:'sea',   name:'海边',   emoji:'🌅', price:1500, bite:1.80, rare:1.0, desc:'浪大、鱼猛，钓得飞快！' },
+];
+let spotIdx = 0;
+let spotsOwned = [true, true, false, false, false];
+
 const SAFE_TENSION = 60;     // 张力超过这条线，就会每 0.45 秒掷一次“炸线”
 const ROLL_EVERY   = 0.45;   // 秒
 const RELEASE_DELAY = 0.35;  // 松手后要等这么久，张力才开始回落
@@ -642,7 +654,7 @@ let stats = { caught:0, earned:0, snapped:0, best:'', trash:0, missed:0, dex:{} 
 
 function save() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, group: playerGroup }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, spotIdx, spotsOwned, group: playerGroup }));
   } catch (e) {}
 }
 function applySaveData(d) {
@@ -662,6 +674,8 @@ function applySaveData(d) {
   if (d.rainbowUnlocked === true) rainbowUnlocked = true;
   if (Array.isArray(d.eggsFound)) eggsFound = d.eggsFound.filter(x => typeof x === 'string');
   if (typeof d.group === 'string') playerGroup = d.group;
+  if (typeof d.spotIdx === 'number') spotIdx = clamp(d.spotIdx | 0, 0, SPOTS.length - 1);
+  if (Array.isArray(d.spotsOwned)) spotsOwned = SPOTS.map((s, i) => s.price === 0 || !!d.spotsOwned[i]);
   return true;
 }
 function load() {
@@ -691,6 +705,7 @@ function resetDefaults() {
   state = 'idle'; fight = null; holding = false;
   moodIdx = 1;
   playerGroup = ''; contest = null;
+  spotIdx = 0; spotsOwned = [true, true, false, false, false];
   if ($('#contestBar')) $('#contestBar').classList.remove('show');
 }
 
@@ -1213,6 +1228,8 @@ function chooseFish(bigNear) {
       if (MOODS[moodIdx].mult > 1.2) v *= (1 + i * 0.15);
     }
     if (bait.mult && bait.mult[f.id]) v *= bait.mult[f.id];   // 🪱 鱼饵加成
+    const _sp = SPOTS[spotIdx] || SPOTS[0];
+    if (i > 0 && _sp.rare) v *= (1 + _sp.rare * i * 0.15);     // 📍 地点稀有鱼加成
     return v;
   });
   let sum = w.reduce((a, b) => a + b, 0);
@@ -1247,6 +1264,7 @@ function syncHUD() {
   $('#bagCount').textContent = bag.length;
   $('#bagMax').textContent = bagMax();
   $('#bestCatch').textContent = stats.best || '—';
+  const _spn = $('#spotName'); if (_spn) _spn.textContent = (SPOTS[spotIdx] || SPOTS[0]).name;
   const m = MOODS[moodIdx];
   $('#moodName').textContent = m.name;
   $('#moodName').style.color = m.color;
@@ -1405,7 +1423,7 @@ function scheduleBite() {
   const m = MOODS[moodIdx];
   const rod = RODS[rodIdx];
   const base = rnd(m.bite[0], m.bite[1]);
-  biteAt = t + base / (1 + rod.luck * 0.06) / (m.mult * 0.6 + 0.4) / baitDef(baitId).bite;
+  biteAt = t + base / (1 + rod.luck * 0.06) / (m.mult * 0.6 + 0.4) / baitDef(baitId).bite / (SPOTS[spotIdx] || SPOTS[0]).bite;
   state = 'waiting';
   setHint('静静等待… 盯住浮漂');
 }
@@ -2029,6 +2047,60 @@ window.sellTrashAll = function () {
   syncHUD();
   openTrash();
 };
+/* ---- 📍 钓鱼地点 ---- */
+function openSpots() {
+  if (state === 'fight' || state === 'bite' || state === 'casting') return;
+  let cards = '';
+  SPOTS.forEach((s, i) => {
+    const cur = spotIdx === i;
+    const owned = s.price === 0 || spotsOwned[i];
+    let btn;
+    if (cur) btn = '<button disabled>使用中</button>';
+    else if (owned) btn = `<button onclick="useSpot(${i})">去这里</button>`;
+    else btn = `<button class="buy" onclick="buySpot(${i})" ${coins < s.price ? 'disabled' : ''}>¥${s.price} 解锁</button>`;
+    cards += `<div class="rodCard ${cur ? 'current' : ''} ${owned ? 'owned' : ''}">
+      <div class="emoji">${s.emoji}</div>
+      <div class="info">
+        <div class="nm">${s.name} ${cur ? '<span style="color:#ffd166">· 使用中</span>' : ''}</div>
+        <div class="st">咬钩速度 <b>×${s.bite.toFixed(2)}</b> · 稀有鱼加成 <b>${s.rare ? '+' + Math.round(s.rare * 100) + '%' : '—'}</b></div>
+        <div class="st">${s.desc}</div>
+      </div>
+      ${btn}
+    </div>`;
+  });
+  openModal(`
+    <h2>📍 钓鱼地点</h2>
+    <p style="font-size:15px">不同钓点的 <b>咬钩速度</b>、<b>稀有鱼</b>都不一样 —— 解锁之后随时可以换。</p>
+    <div class="moneyRow"><span>💰 金币</span><span><b>¥${coins}</b></span></div>
+    ${cards}
+    <p style="font-size:15px;color:#8aa9c4">小池塘、河边 免费；大坝、高山湖、海边要花钱解锁。</p>
+  `);
+}
+
+window.useSpot = function (i) {
+  if (i === spotIdx) return;
+  if (SPOTS[i].price > 0 && !spotsOwned[i]) return;
+  spotIdx = i;
+  save();
+  toast('📍 来到了 ' + SPOTS[i].name);
+  syncHUD();
+  closeModal();
+};
+
+window.buySpot = function (i) {
+  const s = SPOTS[i];
+  if (spotsOwned[i] || coins < s.price) return;
+  coins -= s.price;
+  spotsOwned[i] = true;
+  spotIdx = i;
+  save();
+  beep(660, 0.08, 'triangle', 0.05);
+  setTimeout(() => beep(990, 0.12, 'triangle', 0.05), 90);
+  toast('📍 解锁了 ' + s.name + '！');
+  syncHUD();
+  openSpots();
+};
+
 /* ---- 📖 鱼图鉴 ---- */
 function openDex() {
   if (state === 'fight' || state === 'bite' || state === 'casting') return;
@@ -2341,6 +2413,7 @@ function openHelp() {
 <p><b>15. 🗑️ 垃圾 / 垃圾桶</b>：咬钩时 <b>42%</b> 概率是垃圾（破靴子、易拉罐、旧轮胎…）。垃圾也会放进鱼篓，但只能在「🗑️ 垃圾桶」卖掉换金币。</p>
 <p><b>16. 😭 没钓上来</b>：收线到 100% 之后，有 <b>5%</b> 的概率会脱钩——鱼就跑了（会弹一个「没钓上来」的提示）。</p>
 <p><b>17. 📖 鱼图鉴</b>：点「📖 鱼图鉴」看看 20 种鱼（+ 隐藏的彩虹鱼）—— 钓到过的会点亮，还记录你钓了几条、最大多大。</p>
+<p><b>18. 📍 钓鱼地点</b>：点顶部的「📍 小池塘」换钓点 —— 共 5 个：小池塘、河边（免费）；大坝 ¥200、高山湖 ¥600、海边 ¥1500。越贵的地方<b>咬钩越快、稀有鱼越多</b>！</p>
     <p><b>🥚 彩蛋</b>：一共 <b>12 个</b>，藏在天上、水里、字里和鱼里…… 找到一个，⚙ 设置最下面就会多一个「🥚」！</p>
     <p><b>☀️🌙 昼夜循环</b>：每 <b>7 分钟</b>自动天黑，再过 <b>7 分钟</b>天亮（鱼情面板下面有倒计时）。点太阳 7 下也能手动切换。</p>
 
@@ -2707,7 +2780,7 @@ const SAVE_CODE_PREFIX = 'pixel-fishing-save-';
 let pendingSaveCode = null;
 
 function currentSaveData() {
-  return JSON.parse(JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, group: playerGroup }));
+  return JSON.parse(JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, spotIdx, spotsOwned, group: playerGroup }));
 }
 
 async function saveCodeGet(code) {
