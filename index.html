@@ -452,7 +452,7 @@ const TRASH = [
   { id:'trash_bone',   name:'鱼骨头',   emoji:'🦴', value:2,  power:0.20 },
 ];
 const TRASH_CHANCE = 0.42;   // 咬钩时有 42% 是垃圾
-const MISS_CHANCE = 0.10;    // 收线到 100% 后，有 10% 概率没钓上来（脱钩）
+const MISS_CHANCE = 0.05;    // 收线到 100% 后，有 5% 概率没钓上来（脱钩）
 function trashById(id) { return TRASH.find(x => x.id === id) || TRASH[0]; }
 
 /* 🥚 彩蛋：解锁后才出现的隐藏鱼（只在「爆护」鱼情时出现） */
@@ -1357,7 +1357,7 @@ function missCatch(fish) {
       <div class="catchEmoji">😭</div>
       <div class="big">没钓上来！</div>
       <div class="kv">${fish.name} 脱钩跑了…</div>
-      <p>收线到 100% 之后，还有 <b>10%</b> 的概率会脱钩哦。</p>
+      <p>收线到 100% 之后，还有 <b>5%</b> 的概率会脱钩哦。</p>
       <button class="closeBtn" onclick="closeModal()">再来一竿 🎣</button>
     </div>
   `);
@@ -1367,7 +1367,7 @@ function missCatch(fish) {
 
 function catchFish() {
   const fish = fight.fish;
-  if (Math.random() < MISS_CHANCE) { missCatch(fish); return; }   // 😭 10% 没钓上来
+  if (Math.random() < MISS_CHANCE) { missCatch(fish); return; }   // 😭 5% 没钓上来
   const isTrash = !!fish.trash;
   const c = isTrash ? { fishId: fish.id, cm: 0, kg: 0, price: fish.value, trash: true } : makeCatch(fish);
   lastCatch = c;
@@ -2213,7 +2213,7 @@ function openHelp() {
     <p><b>13. 名字存档</b>：进来先输名字 → 一个名字一份存档（同名再进就读回来）；可以点 🎲 随机名字；点顶部的 👤 名字可以换人。作者输暗号可进作者存档（暗号输错 2 次锁 5 分钟，之后自动恢复 2 次机会）。</p>
     <p><b>14. 存档码</b>：⚙ 设置 → 「🎫 存档码」→ 生成一个 <b>4 位数字</b>；在别的浏览器/电脑输入这个数字就能读回这份存档。</p>
 <p><b>15. 🗑️ 垃圾 / 垃圾桶</b>：咬钩时 <b>42%</b> 概率是垃圾（破靴子、易拉罐、旧轮胎…）。垃圾也会放进鱼篓，但只能在「🗑️ 垃圾桶」卖掉换金币。</p>
-<p><b>16. 😭 没钓上来</b>：收线到 100% 之后，有 <b>10%</b> 的概率会脱钩——鱼就跑了（会弹一个「没钓上来」的提示）。</p>
+<p><b>16. 😭 没钓上来</b>：收线到 100% 之后，有 <b>5%</b> 的概率会脱钩——鱼就跑了（会弹一个「没钓上来」的提示）。</p>
 <p><b>17. 📖 鱼图鉴</b>：点「📖 鱼图鉴」看看 20 种鱼（+ 隐藏的彩虹鱼）—— 钓到过的会点亮，还记录你钓了几条、最大多大。</p>
     <p><b>🥚 彩蛋</b>：一共 <b>12 个</b>，藏在天上、水里、字里和鱼里…… 找到一个，⚙ 设置最下面就会多一个「🥚」！</p>
     <p><b>☀️🌙 昼夜循环</b>：每 <b>7 分钟</b>自动天黑，再过 <b>7 分钟</b>天亮（鱼情面板下面有倒计时）。点太阳 7 下也能手动切换。</p>
