@@ -875,17 +875,20 @@ const W = 480, H = 270;
 const WATER_Y = 118;
 
 /* ----------------------------- 工具：画像素 ----------------------------- */
-function pixCircle(cx, cy, r, color) {
-  ctx.fillStyle = color;
+function pixCircle(cx, cy, r, color, g) {
+  g = g || ctx;
+  g.fillStyle = color;
   for (let dy = -r; dy <= r; dy++) {
     const w = Math.floor(Math.sqrt(Math.max(0, r * r - dy * dy)));
-    ctx.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2 + 1, 1);
+    g.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2 + 1, 1);
   }
 }
 
 /* ---------- 静态场景缓存：每帧只 drawImage 一次（性能优化） ---------- */
 let sceneCache = null;
 let sceneCacheSpot = -1;
+let sceneSkyCache = null;    // 只有天空渐变
+let skyMaskCache = null;     // 天空蒙版：天空=不透明，地表/建筑=透明
 
 function _fillSky(g, a, b, c) {
   const skyGrad = g.createLinearGradient(0, 0, 0, WATER_Y);
@@ -1052,29 +1055,36 @@ function _sceneSea(g) {
 }
 
 function buildSceneCache() {
-  const c = document.createElement('canvas');
-  c.width = 960; c.height = 540;
-  const g = c.getContext('2d');
-  g.setTransform(2, 0, 0, 2, 0, 0);
   const sid = (SPOTS[spotIdx] || SPOTS[0]).id;
-  if (sid === 'river') {
-    _fillSky(g, '#3f97d6', '#74c5ee', '#cbf0fb');
-    _sceneRiver(g);
-  } else if (sid === 'dam') {
-    _fillSky(g, '#4a8fbe', '#86bcd9', '#cfe4ee');
-    _sceneDam(g);
-  } else if (sid === 'lake') {
-    _fillSky(g, '#3c8fd8', '#7cc6f0', '#d2effc');
-    _sceneLake(g);
-  } else if (sid === 'sea') {
-    _fillSky(g, '#3b8ed8', '#6cc1ef', '#d7f3fb');
-    _sceneSea(g);
-  } else {
-    _fillSky(g, '#3f97d6', '#70c3ec', '#c5ecfa');
-    _scenePond(g);
-  }
+  // ① 天空层（只有天空渐变，之后好让太阳/月亮夹在天空和地表之间）
+  const skyC = document.createElement('canvas'); skyC.width = 960; skyC.height = 540;
+  const sg = skyC.getContext('2d'); sg.setTransform(2, 0, 0, 2, 0, 0);
+  if (sid === 'river') _fillSky(sg, '#3f97d6', '#74c5ee', '#cbf0fb');
+  else if (sid === 'dam') _fillSky(sg, '#4a8fbe', '#86bcd9', '#cfe4ee');
+  else if (sid === 'lake') _fillSky(sg, '#3c8fd8', '#7cc6f0', '#d2effc');
+  else if (sid === 'sea') _fillSky(sg, '#3b8ed8', '#6cc1ef', '#d7f3fb');
+  else _fillSky(sg, '#3f97d6', '#70c3ec', '#c5ecfa');
+
+  // ② 地表层（山/建筑/水面/码头/小人；天空区域保持透明）
+  const c = document.createElement('canvas'); c.width = 960; c.height = 540;
+  const g = c.getContext('2d'); g.setTransform(2, 0, 0, 2, 0, 0);
+  if (sid === 'river') _sceneRiver(g);
+  else if (sid === 'dam') _sceneDam(g);
+  else if (sid === 'lake') _sceneLake(g);
+  else if (sid === 'sea') _sceneSea(g);
+  else _scenePond(g);
   // 码头 + 钓鱼小人（静态，所有钓点共用；保持点击区域/彩蛋坐标不变）
   drawDockAndFisher(g);
+
+  // ③ 天空蒙版：先全白，再把有地表的地方擦掉 → 只剩天空
+  const m = document.createElement('canvas'); m.width = 960; m.height = 540;
+  const mg = m.getContext('2d'); mg.setTransform(2, 0, 0, 2, 0, 0);
+  mg.fillStyle = '#ffffff'; mg.fillRect(0, 0, W, H);
+  mg.globalCompositeOperation = 'destination-out';
+  mg.drawImage(c, 0, 0, W, H);
+
+  sceneSkyCache = skyC;
+  skyMaskCache = m;
   sceneCache = c;
   sceneCacheSpot = spotIdx;
 }
@@ -1108,6 +1118,12 @@ function updateShadows(dt) {
 }
 
 function drawShadows() {
+  // 鱼影只画在水里：把「码头 + 钓鱼小人」那块挖掉，免得鱼影盖住小人
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, WATER_Y, W, H - WATER_Y);
+  ctx.rect(0, 160, 196, 110);
+  ctx.clip('evenodd');
   for (const s of shadows) {
     const bob = Math.round(Math.sin(t * 1.5 + s.ph) * 2);
     const w = s.size, h = w * 0.34;
@@ -1128,6 +1144,7 @@ function drawShadows() {
     }
     ctx.restore();
   }
+  ctx.restore();
 }
 
 /* ----------------------------- 画场景 ----------------------------- */
@@ -1902,10 +1919,11 @@ function frame(ts) {
 
   /* ---------- 画 ---------- */
   if (!sceneCache || sceneCacheSpot !== spotIdx) buildSceneCache();   // 换钓点 → 换场景图
-  ctx.drawImage(sceneCache, 0, 0, W, H);   // 静态场景（天空/山/水面/码头/小人）一次性贴图
-  drawClouds();
+  ctx.drawImage(sceneSkyCache, 0, 0, W, H);   // 天空层
+  drawClouds();                                // 云
+  drawSun();                                   // 太阳（在天空层：会被山/建筑挡住）
+  ctx.drawImage(sceneCache, 0, 0, W, H);       // 地表层（山/建筑/水面/码头/小人；天空透明）
   drawWaterAnim();
-  drawSun();
   drawBubbles();
   drawShadows();
   drawFloat();
@@ -3382,32 +3400,50 @@ function drawSun() {
   ctx.globalAlpha = 1;
 }
 
+let _nightLayer = null;
 function drawNight() {
   const a = nightAmt;
   if (a <= 0.001) return;
+  // 夜幕压暗
   ctx.fillStyle = 'rgba(5, 10, 30, ' + (0.62 * a).toFixed(3) + ')';
   ctx.fillRect(0, 0, W, H);
+
+  // 星星 + 月亮先画在独立图层，再用天空蒙版裁掉被山/建筑/小人挡住的部分
+  if (!_nightLayer) { _nightLayer = document.createElement('canvas'); _nightLayer.width = 960; _nightLayer.height = 540; }
+  const lg = _nightLayer.getContext('2d');
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  lg.clearRect(0, 0, 960, 540);
+  lg.setTransform(2, 0, 0, 2, 0, 0);
+
   for (const s of STARS) {
     const tw = 0.45 + 0.45 * Math.sin(t * 2 + s.p);
-    ctx.fillStyle = 'rgba(255, 255, 210, ' + (tw * a).toFixed(2) + ')';
-    ctx.fillRect(s.x, s.y, s.s, s.s);
+    lg.fillStyle = 'rgba(255, 255, 210, ' + (tw * a).toFixed(2) + ')';
+    lg.fillRect(s.x, s.y, s.s, s.s);
   }
   // 🌙 月亮：会飘 + 光晕渐变
   const mp = moonPos();
   const mx = Math.round(mp.x), my = Math.round(mp.y);
   const pulse = 0.5 + 0.5 * Math.sin(t * 1.2);
   const gr = 30 + pulse * 5;
-  const glow = ctx.createRadialGradient(mx, my, 8, mx, my, gr);
+  const glow = lg.createRadialGradient(mx, my, 8, mx, my, gr);
   glow.addColorStop(0, 'rgba(210,225,255,' + (0.30 * a).toFixed(3) + ')');
   glow.addColorStop(1, 'rgba(210,225,255,0)');
-  ctx.fillStyle = glow;
-  ctx.beginPath(); ctx.arc(mx, my, gr, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = a;
-  pixCircle(mx, my, 16, '#c9d4ff');
-  pixCircle(mx, my, 13, '#e8ecff');
-  pixCircle(mx - 4, my - 4, 5, '#cbd4ee');
-  pixCircle(mx + 5, my + 6, 4, '#cbd4ee');
-  ctx.globalAlpha = 1;
+  lg.fillStyle = glow;
+  lg.beginPath(); lg.arc(mx, my, gr, 0, Math.PI * 2); lg.fill();
+  lg.globalAlpha = a;
+  pixCircle(mx, my, 16, '#c9d4ff', lg);
+  pixCircle(mx, my, 13, '#e8ecff', lg);
+  pixCircle(mx - 4, my - 4, 5, '#cbd4ee', lg);
+  pixCircle(mx + 5, my + 6, 4, '#cbd4ee', lg);
+  lg.globalAlpha = 1;
+
+  lg.setTransform(1, 0, 0, 1, 0, 0);
+  if (skyMaskCache) {
+    lg.globalCompositeOperation = 'destination-in';
+    lg.drawImage(skyMaskCache, 0, 0);
+    lg.globalCompositeOperation = 'source-over';
+  }
+  ctx.drawImage(_nightLayer, 0, 0, W, H);
 }
 
 window.toggleAutoCollect = function () {
