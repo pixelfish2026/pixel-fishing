@@ -44,6 +44,18 @@ body{margin:0;height:100%}
     padding:6px 18px;border-radius:999px;font-weight:700;font-size:19px;letter-spacing:1px;
     opacity:0;transition:opacity .18s;pointer-events:none;white-space:nowrap}
   #banner.show{opacity:1}
+  /* 🎬 钓上来 1 秒鱼跃动画 */
+  #catchAnim{position:absolute;inset:0;pointer-events:none;z-index:8;display:none;overflow:hidden}
+  #catchAnim.show{display:block}
+  #catchAnim img{position:absolute;left:50%;top:50%;width:120px;height:auto;image-rendering:pixelated;animation:catchJump 1s ease-out forwards}
+  #catchAnim .catchEmoji{position:absolute;left:50%;top:50%;font-size:64px;line-height:1;animation:catchJump 1s ease-out forwards}
+  @keyframes catchJump{
+    0%{transform:translate(-50%,30px) scale(.4) rotate(-25deg);opacity:0}
+    18%{opacity:1}
+    45%{transform:translate(-50%,-70px) scale(1.15) rotate(6deg)}
+    70%{transform:translate(-50%,-30px) scale(1) rotate(-3deg)}
+    100%{transform:translate(-50%,-110px) scale(1.05) rotate(14deg);opacity:0}
+  }
   #contestBar{position:absolute;right:10px;top:10px;z-index:6;display:none;
     background:rgba(6,14,24,.88);border:2px solid var(--gold);color:var(--gold);
     padding:5px 14px;border-radius:999px;font-weight:700;font-size:16px;letter-spacing:1px;white-space:nowrap}
@@ -260,6 +272,7 @@ body{margin:0;height:100%}
     <canvas id="cv" width="960" height="540"></canvas>
     <div id="banner"></div>
     <div id="contestBar"></div>
+    <div id="catchAnim"></div>
     <div id="biteTimer"><div id="biteTimerFill"></div></div>
     <div id="hint">点击水面抛竿 · <kbd>空格</kbd> 也可以</div>
     <div id="fight">
@@ -1394,42 +1407,60 @@ function catchFish() {
     setTimeout(() => beep(1320, 0.14, 'triangle', 0.05), 190);
   }
 
-  if (autoCollect) {
-    // 🎣 自动收下：不弹窗，提示一下直接继续钓
-    const msg = isTrash
-      ? ('🗑️ ' + fish.name + ' · 垃圾可卖 ¥' + c.price)
-      : (fish.emoji + ' ' + fish.name + ' ' + c.cm + 'cm · ¥' + c.price + (contest && contest.active ? ' · 大赛 ¥' + contest.score : ''));
-    toast(msg);
-    state = 'idle';
-  } else if (isTrash) {
-    openModal(`
-      <div class="catchCard">
-        <div class="catchEmoji">${fish.emoji}</div>
-        <div class="big">${fish.name}</div>
-        <div class="stars">🗑️ 垃圾</div>
-        <div class="kv">…怎么钓上来个这个？</div>
-        <div class="kv">可卖 <b style="color:#ffd166">¥${c.price}</b> —— 去「🗑️ 垃圾桶」卖</div>
-        <p>已放进鱼篓（${bag.length}/${bagMax()}）。</p>
-        <button class="closeBtn" onclick="closeModal()">收下 🗑️</button>
-      </div>
-    `);
-  } else {
-    const stars = '★'.repeat(fish.stars) + '☆'.repeat(5 - fish.stars);
-    openModal(`
-      <div class="catchCard">
-        <div class="catchEmoji"><img class="fishArt big" src="${fishSprite(fish.id)}" alt=""></div>
-        <div class="big">${fish.name}</div>
-        <div class="stars">${stars}</div>
-        <div class="kv">体长 <b>${c.cm} cm</b> · 约 <b>${c.kg} kg</b></div>
-        <div class="kv">预估价值 <b style="color:#ffd166">¥${c.price}</b></div>
-        ${contest && contest.active ? '<div class="kv">🏆 大赛得分 <b style="color:#ffd166">¥' + contest.score + '</b></div>' : ''}
-        <p>已放进鱼篓（${bag.length}/${bagMax()}）。去市场可以卖钱～</p>
-        <button class="closeBtn" onclick="closeModal()">收下 🐟</button>
-      </div>
-    `);
-  }
+  // 🎬 钓上来：先播 1 秒「鱼跃出水面」动画，然后再弹结算/提示
+  playCatchAnim(fish, isTrash);
   syncHUD();
   setHint('点击水面继续抛竿');
+
+  setTimeout(() => {
+    if (autoCollect) {
+      // 🎣 自动收下：不弹窗，提示一下直接继续钓
+      const msg = isTrash
+        ? ('🗑️ ' + fish.name + ' · 垃圾可卖 ¥' + c.price)
+        : (fish.emoji + ' ' + fish.name + ' ' + c.cm + 'cm · ¥' + c.price + (contest && contest.active ? ' · 大赛 ¥' + contest.score : ''));
+      toast(msg);
+      state = 'idle';
+    } else if (isTrash) {
+      openModal(`
+        <div class="catchCard">
+          <div class="catchEmoji">${fish.emoji}</div>
+          <div class="big">${fish.name}</div>
+          <div class="stars">🗑️ 垃圾</div>
+          <div class="kv">…怎么钓上来个这个？</div>
+          <div class="kv">可卖 <b style="color:#ffd166">¥${c.price}</b> —— 去「🗑️ 垃圾桶」卖</div>
+          <p>已放进鱼篓（${bag.length}/${bagMax()}）。</p>
+          <button class="closeBtn" onclick="closeModal()">收下 🗑️</button>
+        </div>
+      `);
+    } else {
+      const stars = '★'.repeat(fish.stars) + '☆'.repeat(5 - fish.stars);
+      openModal(`
+        <div class="catchCard">
+          <div class="catchEmoji"><img class="fishArt big" src="${fishSprite(fish.id)}" alt=""></div>
+          <div class="big">${fish.name}</div>
+          <div class="stars">${stars}</div>
+          <div class="kv">体长 <b>${c.cm} cm</b> · 约 <b>${c.kg} kg</b></div>
+          <div class="kv">预估价值 <b style="color:#ffd166">¥${c.price}</b></div>
+          ${contest && contest.active ? '<div class="kv">🏆 大赛得分 <b style="color:#ffd166">¥' + contest.score + '</b></div>' : ''}
+          <p>已放进鱼篓（${bag.length}/${bagMax()}）。去市场可以卖钱～</p>
+          <button class="closeBtn" onclick="closeModal()">收下 🐟</button>
+        </div>
+      `);
+    }
+  }, 1000);
+}
+
+function playCatchAnim(fish, isTrash) {
+  const el = $('#catchAnim');
+  if (!el) return;
+  el.innerHTML = isTrash
+    ? '<div class="catchEmoji">' + fish.emoji + '</div>'
+    : '<img src="' + fishSprite(fish.id) + '" alt="">';
+  el.classList.remove('show');
+  void el.offsetWidth;
+  el.classList.add('show');
+  clearTimeout(playCatchAnim._t);
+  playCatchAnim._t = setTimeout(() => { el.classList.remove('show'); el.innerHTML = ''; }, 1000);
 }
 function setHint(html) { $('#hint').innerHTML = html; }
 
@@ -2674,7 +2705,7 @@ window.applySaveCode = function () {
 function openSettings() {
   if (state === 'fight' || state === 'bite' || state === 'casting') return;
   openModal(`
-    <h2>⚙ 设置 <span class="verChip">v1.2</span></h2>
+    <h2>⚙ 设置 <span class="verChip">preview1.0</span></h2>
     <div class="moneyRow"><span>🟢 在线人数</span><span><b id="onlineCount2">${onlineCount > 0 ? onlineCount : '–'}</b> 人</span></div>
     <div class="moneyRow"><span>🔊 音效 / 音乐</span><button class="setBtn" onclick="toggleSound()">${soundOn ? '开 ✓' : '关 ✗'}</button></div>
     <div class="moneyRow"><span>🎣 自动收下钓到的鱼</span><button class="setBtn" onclick="toggleAutoCollect()">${autoCollect ? '开 ✓' : '关 ✗'}</button></div>
@@ -2694,7 +2725,7 @@ function openSettings() {
     </div>
 
     <p class="bugLine">🐞 如有 bug，请发送至：<a href="mailto:gamea_fish.fa@zohomail.cn" style="color:var(--gold);font-weight:700;text-decoration:none">gamea_fish.fa@zohomail.cn</a></p>
-    <p class="verLine" onclick="eggClick()">Pixel Fishing · v1.2${rainbowUnlocked ? ' 🌈' : ''}${eggsFound.length ? ' · 🥚 ' + eggsFound.length + '/' + EGG_TOTAL : ''}</p>
+    <p class="verLine" onclick="eggClick()">Pixel Fishing · preview1.0${rainbowUnlocked ? ' 🌈' : ''}${eggsFound.length ? ' · 🥚 ' + eggsFound.length + '/' + EGG_TOTAL : ''}</p>
 
   `);
 }
