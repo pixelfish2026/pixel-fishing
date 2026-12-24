@@ -445,6 +445,101 @@ function fishSprite(id) {
   return url;
 }
 
+/* ---------- 🗑️ 自绘像素垃圾（16 种） ---------- */
+const _trashSpriteCache = {};
+function trashSprite(id) {
+  if (_trashSpriteCache[id]) return _trashSpriteCache[id];
+  const c = document.createElement('canvas'); c.width = 32; c.height = 22;
+  const g = c.getContext('2d');
+  const R = (x, y, w, h, col) => { g.fillStyle = col; g.fillRect(x, y, w, h); };
+  switch (id) {
+    case 'trash_boot':
+      R(11,2,9,4,'#8a6544'); R(12,6,8,8,'#7a5738'); R(12,14,15,5,'#7a5738');
+      R(23,15,4,4,'#7a5738'); R(11,19,17,2,'#3d2c1c'); R(13,3,2,2,'#a37c55');
+      R(13,15,8,1,'#60432a');
+      break;
+    case 'trash_can':
+      R(12,5,8,13,'#c6d0da'); R(12,5,8,2,'#e8eef4'); R(12,8,8,3,'#e0543a');
+      R(14,6,2,10,'#f2f7fb'); R(12,17,8,1,'#8e9aa6'); R(13,4,6,1,'#b9c3cc');
+      break;
+    case 'trash_bag':
+      R(11,3,2,4,'#e6edf5'); R(19,3,2,4,'#e6edf5'); R(10,6,12,3,'#e6edf5');
+      R(8,8,16,11,'#e6edf5'); R(9,19,14,2,'#cbd5e0'); R(14,5,4,2,'#cbd5e0');
+      R(11,10,2,6,'#f6fafd');
+      break;
+    case 'trash_bottle':
+      R(14,1,4,1,'#1e4f37'); R(14,2,4,5,'#2f6d4f'); R(12,7,8,3,'#2f6d4f');
+      R(11,9,10,11,'#2f6d4f'); R(12,10,2,8,'#5fae86'); R(11,13,10,4,'#e8d9a8');
+      R(12,15,8,1,'#8a7a4a');
+      break;
+    case 'trash_tire':
+      for (let y = -7; y <= 7; y++) for (let x = -9; x <= 9; x++) {
+        const d = (x * x) / 81 + (y * y) / 49;
+        if (d <= 1 && d >= 0.26) R(16 + x, 11 + y, 1, 1, (d > .82 || d < .45) ? '#3a4148' : '#262b30');
+      }
+      R(10,7,2,1,'#59636c'); R(21,13,2,1,'#59636c');
+      break;
+    case 'trash_net':
+      for (let i = 0; i < 4; i++) R(6 + i * 5, 4, 2, 14, '#93a0ad');
+      for (let j = 0; j < 4; j++) R(6, 4 + j * 4, 20, 2, '#93a0ad');
+      g.clearRect(11, 5, 4, 4); g.clearRect(19, 13, 4, 4);
+      break;
+    case 'trash_wood':
+      R(6,8,20,7,'#7a5a34'); R(6,8,20,2,'#9c7a4a'); R(6,13,20,2,'#5c4325');
+      R(24,8,3,7,'#c9a86a'); R(25,10,2,3,'#8a6a3c');
+      R(12,10,5,1,'#4a3418'); R(16,12,4,1,'#4a3418');
+      break;
+    case 'trash_phone':
+      R(10,2,12,18,'#1f2a36'); R(11,4,10,13,'#4ea3c8'); R(12,5,4,2,'#bfe9ff');
+      R(14,18,4,1,'#6b7a88'); R(15,6,1,5,'#1f2a36'); R(16,10,2,1,'#1f2a36');
+      break;
+    case 'trash_shoe':
+      R(10,8,7,3,'#e9eef3'); R(8,10,16,5,'#e9eef3'); R(8,15,18,3,'#c6ced8');
+      R(8,18,18,1,'#6b7280'); R(22,12,4,3,'#cfd7e0');
+      R(12,9,2,1,'#5b6470'); R(14,10,2,1,'#5b6470'); R(16,11,2,1,'#5b6470');
+      break;
+    case 'trash_cup':
+      R(9,5,14,3,'#f3e8c8'); R(10,8,12,11,'#e8d7b0'); R(10,8,12,2,'#d94f3d');
+      R(12,11,8,6,'#c9a15e'); R(13,12,3,1,'#f1dc9a');
+      R(22,3,1,10,'#a8743c'); R(24,4,1,9,'#a8743c');
+      break;
+    case 'trash_bottle2':
+      R(13,2,6,2,'#bfe6f2'); R(13,4,6,3,'#cceaf4'); R(10,7,12,12,'#cceaf4');
+      R(10,9,12,4,'#6fc9e0'); R(12,8,2,10,'#eefaff');
+      break;
+    case 'trash_umbrella':
+      R(10,4,12,2,'#4a7fb5'); R(8,6,16,2,'#4a7fb5'); R(6,8,20,2,'#4a7fb5');
+      R(6,10,20,1,'#356087'); R(15,11,2,8,'#6b4a2a'); R(13,18,4,2,'#6b4a2a');
+      R(9,8,4,1,'#7fb0dd');
+      break;
+    case 'trash_keyboard':
+      R(4,7,24,11,'#39454f'); R(5,8,22,2,'#5d6b7d');
+      for (let r = 0; r < 3; r++) for (let k = 0; k < 8; k++) R(6 + k * 3, 10 + r * 2, 2, 1, '#cdd6e0');
+      R(8, 17, 13, 1, '#cdd6e0');
+      break;
+    case 'trash_box':
+      R(6,6,20,3,'#d1a466'); R(6,9,20,10,'#b98a52'); R(14,6,4,13,'#e8d9a8');
+      R(6,17,20,1,'#8a6236');
+      break;
+    case 'trash_pan':
+      for (let y = -6; y <= 6; y++) for (let x = -8; x <= 8; x++) {
+        if ((x * x) / 64 + (y * y) / 36 <= 1) R(13 + x, 12 + y, 1, 1, ((x * x) / 64 + (y * y) / 36 < 0.62) ? '#6b7178' : '#3f454b');
+      }
+      R(21,11,8,2,'#3a3f45'); R(21,11,3,2,'#596069');
+      break;
+    case 'trash_bone':
+      R(6,9,4,4,'#e8e2d0'); R(10,11,16,1,'#e8e2d0');
+      for (let i = 0; i < 5; i++) { R(12 + i * 3, 8, 1, 3, '#e8e2d0'); R(12 + i * 3, 13, 1, 3, '#e8e2d0'); }
+      R(26,8,3,2,'#e8e2d0'); R(26,13,3,2,'#e8e2d0');
+      break;
+    default:
+      R(10, 8, 12, 6, '#93a0ad');
+  }
+  const url = c.toDataURL();
+  _trashSpriteCache[id] = url;
+  return url;
+}
+
 /* 🗑️ 垃圾：偶尔钓到的东西，可以拿去「🗑️ 垃圾桶」卖 */
 const TRASH = [
   { id:'trash_boot',   name:'破靴子', emoji:'🥾',  value:6,  power:0.45 },
@@ -1423,7 +1518,7 @@ function catchFish() {
     } else if (isTrash) {
       openModal(`
         <div class="catchCard">
-          <div class="catchEmoji">${fish.emoji}</div>
+          <div class="catchEmoji"><img class="fishArt big" src="${trashSprite(fish.id)}" alt=""></div>
           <div class="big">${fish.name}</div>
           <div class="stars">🗑️ 垃圾</div>
           <div class="kv">…怎么钓上来个这个？</div>
@@ -1454,7 +1549,7 @@ function playCatchAnim(fish, isTrash) {
   const el = $('#catchAnim');
   if (!el) return;
   el.innerHTML = isTrash
-    ? '<div class="catchEmoji">' + fish.emoji + '</div>'
+    ? '<img src="' + trashSprite(fish.id) + '" alt="">'
     : '<img src="' + fishSprite(fish.id) + '" alt="">';
   el.classList.remove('show');
   void el.offsetWidth;
@@ -1887,7 +1982,7 @@ function openTrash() {
       const c = bag[i];
       const t = trashById(c.fishId);
       rows += `<div class="fishItem">
-        <span class="nm">${t.emoji} ${t.name}</span>
+        <span class="nm"><img class="fishArt sm" src="${trashSprite(t.id)}" alt=""> ${t.name}</span>
         <span class="meta">🗑️ 垃圾</span>
         <span class="pr">¥${c.price}</span>
         <button onclick="sellTrashOne(${i})">卖</button>
