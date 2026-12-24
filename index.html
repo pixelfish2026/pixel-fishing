@@ -248,7 +248,10 @@ body{margin:0;height:100%}
     .rodCard .emoji { font-size: 28px; width: 36px }
     .rodCard .info .nm { font-size: 17px }
     .rodCard button { min-width: 62px; padding: 6px 8px }
-  }</style>
+  }  /* 🎨 自绘像素 emoji：把 emoji 字形换成本游戏手绘的 16×16 像素图 */
+  .pxe{display:inline-block;height:1.12em;width:auto;vertical-align:-0.15em;image-rendering:pixelated;user-select:none;-webkit-user-drag:none;margin:0 .04em}
+  .catchEmoji .pxe{height:1em}
+</style>
 </head>
 <body>
 <div id="app">
@@ -3325,6 +3328,201 @@ if (new URLSearchParams(location.search).get('debug')) {
   const d = new URLSearchParams(location.search).get('debug');
   if (d === 'pause') pauseGame();
   else if (d === 'exit') window.exitGame();
+})();
+
+
+/* ---------- 🎨 自绘像素 emoji：整页所有 emoji 换成本游戏手绘的 16×16 像素图 ---------- */
+const PXE_PAL = {
+  k:'#08131f', w:'#ffffff', s:'#dcefff', g:'#a9bccf', d:'#5c7186',
+  y:'#ffd45e', Y:'#c8922a', o:'#ff9b3d', O:'#b95d16', r:'#ff5d6c', R:'#b3263c',
+  m:'#ff8bd8', M:'#b34592', p:'#b28dff', P:'#6e45dc', b:'#52adff', B:'#2563c8',
+  c:'#a9edff', t:'#2ec4b6', T:'#12857c', v:'#5cdc7e', V:'#1e8f4b',
+  n:'#d6a066', N:'#82521f', x:'#ffd9b3', X:'#cf9762', e:'#8ff0c0',
+  u:'#7c5cff', z:'#f5f7fa', h:'#3b82f6', G:'#7f93a7',
+};
+const PXE_ART = {
+  '🎣': '................/...........kkkk./..........kynk../.........knn.k../........knn..k../.......knn...k../......knn....k../.....knn.....k../....knn......k../...knn.......k../..knn........k../.knn.........k../kkkk.........k../.............k../............kk../................',
+  '🐟': '................/................/.....kkkkkk...../...kksssssskk.../..kssssssssssk../.ksswssssssssskk/.kssssssssssssks/.kssssssssssssks/.kssssssssssssks/.ksssssssssssskk/..kssssssssssk../...kksssssskk.../.....kkkkkk...../................/................/................',
+  '🏆': '................/................/.kkk.kkkkkk.kkk./.kyk.kyyyyk.kyk./.kyk.kYyyYk.kyk./.kykkkyyyykkkyk./..kyykyyyykyyk../...kyyyyyyyyk.../....kyyyyyyk..../.....kyyyyk...../......kyyk....../......kyyk....../.....kyyyyk...../....kYYYYYYk..../....kkkkkkkk..../................',
+  '💰': '................/......kkkk....../.....kNNNNk...../....kkNnnNkk..../...knnnnnnnnk.../..knnnnnnnnnnk../.knnnnnnnnnnnnk./.knnnnnyynnnnnk./.knnnnyynnnnnnk./.knnnyyyyyynnnk./.knnnnnyynnnnnk./.knnnnnyynnnnnk./.knnnnnnnnnnnnk./..knnnnnnnnnnk../...kkkkkkkkkk.../................',
+  '🌙': '................/................/.....kkkkkk...../...kkyyyyyykk.../..kyyyyyyyyk..../.kyyyyyyykk...../.kyyyyyykk....../kyyyyykk......../kyyyyyk........./kyyyyyk........./kyyyyyk........./.kyyyyyk......../.kyyyyyyk......./..kyyyyyyyk...../...kkyyyyyykk.../.....kkkkkkk....',
+  '📍': '................/.....kkkkkk...../...kkrrrrrrkk.../..krrrrrrrrrrk../..krrrrwwrrrrk../.krrrrwwwwrrrrk./.krrrrwwwwrrrrk./.krrrrrwwrrrrrk./..krrrrrrrrrrk../..krrrrrrrrrrk../...kkrrrrrrkk.../.....kkrrkk...../......krrk....../.......kk......./.......kk......./................',
+  '🧺': '................/.....kkkkkk...../...kk......kk.../..k..........k../..k..kkkkkk..k../..kkknNNNNnkkk../.knnnnnnnnnnnnk./.knNnNnNnNnNnNk./.knnnnnnnnnnnnk./.knNnNnNnNnNnNk./.knnnnnnnnnnnnk./.knNnNnNnNnNnNk./.knnnnnnnnnnnnk./..kkkkkkkkkkkk../................/................',
+  '👥': '................/................/...kkk...kkk..../..kxxxk.kxxxk.../..kxxxk.kxxxk.../...kkk...kkk..../..kkkkk.kkkkk.../.kbbbbbkbbbbbk../.kbbbbbkbbbbbk../.kbbbbbkbbbbbk../.kbbbbbkbbbbbk../..kkkkk.kkkkk.../................/................/................/................',
+  '☀️': '................/.......yy......./..yy...yy...yy../...kk.kkkk.kk.../....kkyyyykk..../...kyyyyyyyyk.../..kyyyyyyyyyyk../yykyyyyyyyyyykyy/yykyyyyyyyyyykyy/..kyyyyyyyyyyk../...kyyyyyyyyk.../....kkyyyykk..../...kk.kkkk.kk.../..yy...yy...yy../.......yy......./................',
+  '🪱': '................/................/................/....kkkk......../...kppppkk....../..kppkkpppk...../..kpk..kpppk..../..kk....kppk..../.........kppk.../..........kppk../...kk......kppk./..kppk......kpk./..kppk.......kk./...kk.........../................/................',
+  '🌈': '................/....kkkkkkkk..../.kkkrrrrrrrrkkk./kkrrrrrrrrrrrrkk/rrrroooooooorrrr/rroooooooooooorr/roooyyyyyyyyooor/ooyyyyyyyyyyyyoo/oyyyvvvvvvvvyyyo/yyyvvvvvvvvvvyyy/yyvvvbbbbbbvvvyy/yvvvbbbppbbbvvvy/yvvbbppppppbbvvy/................/................/................',
+  '✅': '................/................/....kkkkkkkk..../....kvvvvvvk..../..kkvvvvvvvvkk../..kvvvvvvvvvvk../..kvvvvvvvvvww../..kvvwwvvvvwwk../..kvvwwwvvwwvk../..kvvvwwwwwvvk../..kvvvvwwwvvvk../..kkvvvvwvvvkk../....kvvvvvvk..../....kkkkkkkk..../................/................',
+  '🟢': '................/................/.....kkkkkk...../...kkvvvvvvkk.../..kvvvvvvvvvvk../..kvvvvvvvvvvk../.kvvvvvvvvvvvvk./.kvvvvvvvvvvvvk./.kvvvvvvvvvvvvk./.kvvvvvvvvvvvvk./..kvvvvvvvvvvk../..kvvvvvvvvvvk../...kkvvvvvvkk.../.....kkkkkk...../................/................',
+  '📖': '................/................/..kkkkkkkkkkkk../..kbbbbkkbbbbk../..kbbbbkkbbbbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbwwwkkwwwbk../..kbbbbkkbbbbk../..kkkkkkkkkkkk../................',
+  '👑': '................/................/................/.......k......../......kyk......./.....kywyk....../.k..kyyyyyk..k../.kkkyyyyyyykkk../.kyyyyybyyyyyk../.kryyyyyyyyyrk../.kyyyyyyyyyyyk../.kyyyyyyyyyyyk../.kkkkkkkkkkkkk../................/................/................',
+  '⚙': '................/.......kk......./...k...gg...k.../..kkgkkggkkgkk../...gggggggggg.../...kggkkkkggk.../...kgkk..kkgk.../.kgggk....kgggk./.kgggk....kgggk./...kgkk..kkgk.../...kggkkkkggk.../...gggggggggg.../..kkgkkggkkgkk../...k...gg...k.../.......kk......./................',
+  '⚠': '................/................/.......kk......./......kyyk....../......kyyk....../.....kyyyyk...../.....kykyyk...../....kyykyyk...../....kyykyyk...../...kyyykyyyk..../...kyyykyyyk..../..kyyyyyyyyyk.../..kyyyyyyyyyk.../.kyyyyyyyyyyyk../.kkkkkkkkkkkkk../................',
+  '📤': '................/.......kk......./......kyyk....../.....kyyyyk...../....kyyyyyyk..../...kyyyyyyyyk.../..kyyykyykyyyk../.....kyyyyk...../.....kyyyyk...../.....kyyyyk...../.....kyyyyk...../..kkkkkkkkkkkk../..kbbbbbbbbbbk../..kbbbbbbbbbbk../..kkkkkkkkkkkk../................',
+  '📮': '................/......kkkk....../.....krrrrk...../....krrrrrrk..../....krrrrrrk..../....krrwwrrk..../....krrrrrrk..../....krrrrrrk..../....krrrrrrk..../...kkkkkkkkkk.../...krrrrrrrrk.../...krrrrrrrrk.../...krrrrrrrrk.../..kkkkkkkkkkkk../..kkkkkkkkkkkk../................',
+  '🎫': '................/................/..kkkkkkkkkkkk../..kyyyyyyyyyyk../..kyyyyyyyyyyk../..kyykkkkkkyyk../..kyyyyyyyyyyk../..kyykkkkkkyyk../..kyyyyyyyyyyk../..kyyyyyyyyyyk../..kyykkkkkkyyk../..kyyyyyyyyyyk../..kkkkkkkkkkkk../................/................/................',
+  '📋': '................/.....kkkkkk...../....knnnnnnk..../..kkkkkkkkkkkk../..knnnnnnnnnnk../..kwwwwwwwwwwk../..kwggggggggwk../..kwwwwwwwwwwk../..kwggggggggwk../..kwwwwwwwwwwk../..kwggggggggwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..knnnnnnnnnnk../..kkkkkkkkkkkk../................',
+  '🏁': '................/..kk............/..kkkkwwkkwwkkw./..kkkkwwkkwwkkw./..kkwwkkwwkkwwk./..kkwwkkwwkkwwk./..kkkkwwkkwwkkw./..kkkkwwkkwwkkw./..kkwwkkwwkkwwk./..kkwwkkwwkkwwk./..kk............/..kk............/..kk............/..kk............/.kkkkk........../................',
+  '📥': '................/.......kk......./......kyyk....../.....kyyyyk...../....kyyyyyyk..../...kyyyyyyyyk.../....kyyyyyyk..../.....kyyyyk...../......kyyk....../.......kk......./..kkkkkkkkkkkk../..kbbbbbbbbbbk../..kbbbbbbbbbbk../..kkkkkkkkkkkk../................/................',
+  '😄': '................/................/.....kkkkkk...../...kkyyyyyykk.../..kyyyyyyyyyyk../.kyyyyyyyyyyyyk./.kyykkkyykkkyyk./.kyykkkyykkkyyk./.kyyyyyyyyyyyyk./.kyyykkkkkkkyyk./.kyyywwwwwwyyyk./..kyyykkkkkkyk../..kyyyyyyyyyyk../...kkyyyyyykk.../.....kkkkkk...../................',
+  '👤': '................/................/......kkkk....../.....kxxxxk...../.....kxxxxk...../.....kxxxxk...../.....kxxxxk...../......kkkk....../....kkbbbbkk..../...kbbbbbbbbk.../..kbbbbbbbbbbk../..kbbbbbbbbbbk../..kbbbbbbbbbbk../..kbbbbbbbbbbk../...kkkkkkkkkk.../................',
+  '⏸': '................/..kkkkkkkkkkkk../..kbbbbbbbbbbk../..kbbkkkkkkbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkwkkkwbbk../..kbbkkkkkkbbk../..kbbbbbbbbbbk../..kkkkkkkkkkkk../................',
+  '🚪': '................/..kkkkkkkkkk..../..knnnnnnnnk..../..knNNNNNNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..knNnnnkNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..knNnnnnNnk..../..kkkkkkkkkk..../................',
+  '🏪': '................/..kkkkkkkkkkkk../..krrwwrrwwrrk../..krrwwrrwwrrk../..krrwwrrwwrrk../..kkkkkkkkkkkk../..kggggggggggk../..kgwwwwwwwwgk../..kgwwwwwwwwgk../..kgwwwwwwwwgk../..kgwwwwwwwwgk../..kgwwwwwwwwgk../..kgwwwwwwwwgk../..kkkkkkkkkkkk../................/................',
+  '💬': '................/..kkkkkkkkkkkk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kkkkkkkkkkkk../...kkkkkkkkk..../....kkkkkkk...../....kkkk......../...kkk........../...kk.........../................',
+  '✨': '.......yy......./.......yy......./.....yywwyy...../.....yywwyy...../.......yy......./.......yy......./...y............/..yy............/.ywwyy......y.../..yy.......yy.../...y......ywwyy./...........yy.../............y.../................/................/................',
+  '☁️': '................/................/......kkkk....../....kkwwwwkk..../...kwwwwwwwwkk../..kwwwwwwwwwwwk./.kwwwwwwwwwwwwk./.kwwwwwwwwwwwwk./.kwwwwwwwwwwwwk./..kkkkkkkkkkkk../................/................/................/................/................/................',
+  '🎮': '................/................/..kkkk....kkkk../.kbbbbkkkkbbbbk./kbbbbbbbbbbbbbbk/kbbbkkkbbbbbbbbk/kbbkwwwkbbbbbbbk/kbbkwwwkbbkrbybk/kbbbbbbbkbbbyrbk/kbbbbbbbbbbbbbbk/.kbbbbbbbbbbbbk./..kkkk....kkkk../................/................/................/................',
+  '😭': '................/................/.....kkkkkk...../...kkyyyyyykk.../..kyyyyyyyyyyk../.kyyyyyyyyyyyyk./.kyykkkyykkkyyk./.kyykkkyykkkyyk./.kyyccyyyyccyyk./.kyyccyyyyccyyk./.kyyccyyyyccyyk./.kyyccyyyyccyyk./..kyyyyyyyyyyk../...kkyyyyyykk.../.....kkkkkk...../................',
+  '👀': '................/................/................/..kkkkk..kkkkk../.kwwwwwkkwwwwwk./.kwwwwwkkwwwwwk./.kwwkkwkkwwkkwk./.kwwkkwkkwwkkwk./.kwwwwwkkwwwwwk./.kwwwwwkkwwwwwk./..kkkkk..kkkkk../................/................/................/................/................',
+  '❓': '................/................/..kkkkkkkkkkkk../..kbbbbbbbbbbk../..kbbwwwwwwbbk../..kbwwbbbbwwbk../..kbwbbbbbbwbk../..kbbbbbbbbwbk../..kbbbbbbbwwbk../..kbbbbbbwwbbk../..kbbbbbbwbbbk../..kbbbbbbbbbbk../..kbbbbbwwbbbk../..kbbbbbwwbbbk../..kkkkkkkkkkkk../................',
+  '🎲': '................/................/..kkkkkkkkkkkk../..kwwwwwwwwwwk../..kwwkkwwwwwwk../..kwwkkwwwwwwk../..kwwwwwwkkwwk../..kwwwwwwkkwwk../..kwwwwwwwwwwk../..kwwwwwwkkwwk../..kwwwwwwkkwwk../..kwwwwwwwwwwk../..kwwwwwwwwwwk../..kkkkkkkkkkkk../................/................',
+  '💎': '................/................/....kkkkkkkk..../...kccwwcccck.../..kccwwcccccck../.kcccccccccccck./.kcccccccccccck./..kcccccccccck../...kcccccccck.../....kcccccck..../.....kcccck...../......kcck....../.......kk......./................/................/................',
+  '🎩': '................/................/.....kkkkkk...../....kwwwwwwk..../....kwwwwwwk..../....kwwwwwwk..../....kwwwwwwk..../....krrrrrrk..../....kwwwwwwk..../....kwwwwwwk..../....kwwwwwwk..../...kwwwwwwwwk.../..kkkkkkkkkkkk../..kkkkkkkkkkkk../................/................',
+  '🔒': '................/.....kkkkkk...../....kggggggk..../....kggkkggk..../....kggkkggk..../....kggkkggk..../..kkkggkkggkkk../..kyyyyyyyyyyk../..kyyyyyyyyyyk../..kyyykkkkyyyk../..kyyykkykyyyk../..kyyykkykyyyk../..kyyykkkkyyyk../..kyyyyyyyyyyk../..kkkkkkkkkkkk../................',
+  '🔑': '................/................/....kkkkkk....../...kyyyyyyk...../..kyykkkkyyk..../..kyk....kyk..../..kyykkkkyyk..../...kyyyyyyk...../....kyyyyk....../.....kyyk......./.....kyk......../.....kyk......../.....kykkk....../.....kyk......../.....kykkk....../.....kkk........',
+  '🪝': '................/.....kkkkkk...../....kggggggk..../....kggkkggk..../....kggkkggk..../....kggggggk..../.....kggggk...../......kggk....../......kggk....../......kggk....../......kggk....../.....kgggk....../....kggggk....../...kggggk......./...kkkkk......../................',
+  '🪶': '................/...........kkk../..........kwwwk./.........kwwwwk./........kwwwwk../.......kwwwwk.../......kwwwwk..../.....kwwwwk...../....kwwwwk....../...kwwwwk......./..kwwwkk......../..kwkk........../.kkk............/................/................/................',
+  '🌟': '................/.......k......../.......k......../.......k......../......kyk......./......kyk......./.kkkkkyyykkkkk../...kyyyyyyyk..../....kyywyyk...../....kyyyyyk...../....kyykyyk...../....kyk.kyk...../....kk...kk...../...k.......k..../................/................',
+  '🌌': '................/................/..kkkkkkkkkkkk../..kPPPPPPPPPPk../..kPPPwPPPPPPk../..kPPPPPPwPPPk../..kPPwPPPPPPPk../..kPPPPPPPwPPk../..kPPPwPPPPPPk../..kPPPPPPPwPPk../..kPPPPwPPPPPk../..kPPPPPPPwPPk../..kPPPPPPPPPPk../..kkkkkkkkkkkk../................/................',
+  '🌠': '................/.kk............./.kwwk.........../..kwwk........../...kwwk........./....kwwk......../.....kwwkkkk..../......kwwwwwk.../.......kwwwwk.../........kkwwk.../.........kwk..../..........k...../................/................/................/................',
+  '⏳': '................/..kkkkkkkkkkkk../..knnnnnnnnnnk../...knnnnnnnnk.../....knnnnnnk..../.....knnnnk...../......knnk....../.......kk......./.......kk......./......knnk....../.....knnnnk...../....knnnnnnk..../...knnnnnnnnk.../..knnnnnnnnnnk../..kkkkkkkkkkkk../................',
+  '🔥': '................/.......k......../......kkk......./......kyk......./.....kyyyk....../....kyyyyk....../...kyyyyyyk...../...kyyyoyyk...../..kyyyoooyyk..../..kyyyooooyk..../.kyyyoooyyyk..../.kyyyoyyyoyk..../..kyyyyyyyyk..../...kyyyyyyk...../....kkkkkk....../................',
+  '⚡': '................/.......kkkkk..../......kyyyyk..../.....kyyyyk...../....kyyyyk....../...kyyyyk......./..kyyyyyyyyyk.../..kkkkkkyyyk..../.......kyyk...../......kyyk....../.....kyyk......./....kyyk......../...kyyk........./..kyk.........../..kk............/................',
+  '🌍': '................/.....kkkkkk...../...kkbbbbbbkk.../..kbbbbbbbbbbk../.kbbvvvbbbbbbbk./.kbbvvvbbbbbbbk./kbbbvvvbbbbbbbbk/kbbbbbbbbvvvbbbk/kbbbbbbbbvvvbbbk/kbbbbbbbbbbbbbbk/.kbbbbbbbbbbbbk./.kbbbbbbbbbbbbk./..kbbbbbbbbbbk../...kkbbbbbbkk.../.....kkkkkk...../................',
+  '👼': '................/.....kkkkkk...../....kyyyyyyk..../..kkkkkkkkkkkk../.kwwwkxxxxkwwwk./.kwwwkxxxxkwwwk./..kkkkxxxxkkkk../....kxxxxxxk..../....kxkxkxxk..../....kxxxxxxk..../....kxxkkxxk..../...kwwwwwwwwk.../..kwwwwwwwwwwk../.kwwwwwwwwwwwwk./.kkkkkkkkkkkkkk./................',
+  '😈': '................/..kk........kk../.krrk......krrk./.krrk......krrk./..kkkkkkkkkkkk../..kppppppppppk../..kppppppppppk../..kppkkppkkppk../..kppkkppkkppk../..kppppppppppk../..kppkwwwwkppk../..kppkwkwkppk.../...kppppppppk.../....kkkkkkkk..../................/................',
+  '👋': '................/......kk..kk..../.....kxxkkxxk.../.....kxxkkxxk.../.....kxxkkxxk.../..kkkxkkkkxxk.../.kxxxkxxxxxxk.../.kxxxxxxxxxxk.../.kxxxxxxxxxxk.../..kxxxxxxxxxk.../...kxxxxxxxxk.../....kxxxxxxxk.../.....kxxxxxxk.../......kxxxxk..../.......kkkk...../................',
+  '🗑': '................/.....kkkkkk...../....kggggggk..../..kkkkkkkkkkkk../..kggggggggggk../..kgkkkkkkkkgk../..kggggggggggk../..kggggggggggk../..kgkkkkkkkkgk../..kggggggggggk../..kggggggggggk../..kgkkkkkkkkgk../..kggggggggggk../...kggggggggk.../....kkkkkkkk..../................',
+  '🥚': '................/................/......kkkk....../.....kwwwwk...../....kwwwwwwk..../....kwwwwwwk..../...kwwwwwwwwk.../...kwwwwwwwwk.../...kwwwwwwwwk.../...kwwwwwwwwk.../...kwwwwwwwwk.../...kwwwwwwwwk.../....kwwwwwwk..../....kwwwwwwk..../.....kkkkkk...../................',
+  '🐡': '................/.....k.k.k....../...kkyyyyyykk.../..kyyyyyyyyyyk../.kyyyyyyyyyyyyk./.kyykkkyykkkyyk./.kyykwkyykykwyk./.kyyyyyyyyyyyyk./.kyyyykkkkkyyyk./.kyyyyyyyyyyyyk./..kyyyyyyyyyyk../...kkyyyyyykk.../....kkkkkkkk..../................/................/................',
+  '🐍': '................/.....kkkkk....../....kvvvvvk...../...kvwwkvvvk..../...kvwkvvvvk..../...kvvvkkkkk..../....kvvvk......./.....kvvvk....../..kkkkvvvk....../.kvvvvvvvk....../.kvvkkvvvk....../.kvvk..kkk....../..kkk.........../................/................/................',
+  '🐉': '................/......kkkk....../....kkvvvvkk..../...kvvvvvvvvk.../..kvvvvvvvvvvk../..kvvkkvvkkvvk../..kvvkwvvkwvvk../..kvvvvvvvvvvk../...kvvkkkkvvk.../...kvvvvvvvk..../..kkvvvvvvkk..../.kvvvvvvvvvvk.../.kvvkkvvkkvvk.../..kk..kk..kk..../................/................',
+  '🎏': '................/................/...k............/...k............/...kkkkkkkkkk.../...krrrrrrrrkk../...krwwrrrrrrrk./...krwwwrrrrrrk./...krrwwrrrrrrk./...krrrrrrrrrrk./...krrrrrrrrkk../...kkkkkkkkk..../...k............/...k............/................/................',
+  '🐊': '................/................/................/...kkkkkkkkkkk../..kvvvvvvvvvvvk./..kvwkvvvwkwvvk./..kvvvvvvvvvvvk./..kvvvkkkkkvvvk./..kvvvkwwwwkvvk./..kkkkkkkkkkkkk./................/................/................/................/................/................',
+  '👻': '................/.....kkkkkk...../...kwwwwwwwwk.../..kwwwwwwwwwwwk./..kwwwkkwwkkwwk./..kwwwkkwwkkwwk./..kwwwwwwwwwwwk./..kwwwwwwwwwwwk./..kwwwwkkwwwwwk./..kwwwwwwwwwwwk./..kwwwwwwwwwwwk./..kwwwwwwwwwwwk./..kwwkwwkwwkwwk./..kwk.kwk.kwk.k./................/................',
+  '🏞️': '................/....kk........../...kvvk..kkkk.../...kvvkkkkvvvk../...kvvvvvvvvvk../...kvvvvvvvvvk../..kkkkkkkkkkkk../..kbbbbbbbbbbk../..kbccbbbbbbbk../..kbbbbccbbbbk../..kbbbbbbbbbbk../..kkkkkkkkkkkk../................/................/................/................',
+  '🌊': '................/................/.......kk......./......kbbk....../....kkkbbbk...../...kbbbbbbbk..../..kbbccbbbbbk.../..kbccbbbbbbk.../.kbbbbbbbbbbbk../.kbbbbbbbbbbbk../.kbbbbbbbbbbbk../..kkkkkkkkkkk.../................/................/................/................',
+  '🏗️': '................/.......kkkk...../......k....k..../.....k......k.../....k........k../.kkkkkkkkkkkkkk./.kggggggggggggk./.kgGgGgGgGgGgGk./.kggggggggggggk./.kgGgGgGgGgGgGk./.kggggggggggggk./.kkkkkkkkkkkkkk./.kbbbbbbbbbbbbk./.kkkkkkkkkkkkkk./................/................',
+  '🏔️': '................/.......kk......./......kwwk....../.....kwwwwk...../....kwwwwwwk..../...kwGwwwwGwk.../..kwGwwwwwwGwk../.kwGwwwwwwwwGwk./.kGGGGGGGGGGGGk./.kkkkkkkkkkkkkk./.kbbbbbbbbbbbbk./.kbbbbbbbbbbbbk./.kkkkkkkkkkkkkk./................/................/................',
+  '🌅': '................/................/.......kk......./......kyyk....../.....kyyyyk...../..kkkkkyykkkkk../.kyyyyyyyyyyyyk./.kyyyyyyyyyyyyk./..kkkkkkkkkkkk../.kbbbbbbbbbbbbk./.kbwbbbbbbbbbwk./.kbbbbbbbbbbbbk./.kkkkkkkkkkkkkk./................/................/................',
+  '🪣': '................/....kkkkkkkk..../....kggggggk..../...kkkkkkkkkk.../...kggggggggk.../...kgkggggkgk.../...kggggggggk.../....kggggggk..../....kggggggk..../....kggggggk..../....kggggggk..../.....kggggk...../......kkkk....../................/................/................',
+  '🧰': '................/...kkkkkkkkkk.../...kggggggggk.../...kggggggggk.../..kkkkkkkkkkkk../..krrrrrrrrrrk../..krrrrrrrrrrk../..krkrrrrrrkrk../..krrkkkkkkrrk../..krrrrrrrrrrk../..krrrrrrrrrrk../..kkkkkkkkkkkk../................/................/................/................',
+  '🎒': '................/.....kkkkkk...../....k......k..../....k......k..../...kkkkkkkkkk.../...kbbbbbbbbk.../...kbbbbbbbbk.../...kbkyyyykbk.../...kbkyyyykbk.../...kbbbbbbbbk.../...kbbkkkkbbk.../...kbbbbbbbbk.../...kkkkkkkkkk.../................/................/................',
+  '🌽': '................/.......kkk....../......kvvvk...../.....kvvvvvk..../....kyyvyyvyk.../....kyvyyvyvyk../...kyyvyyvyyvyk./...kyvyyvyyvyyk./...kvyyyvyyvyyk./....kvyyvyyvyyk./....kyyyvyyvyk../.....kvyyyvyk.../......kvvvvk..../.......kkk....../................/................',
+  '🦐': '................/................/.....kkk...kkk../....krrrk.krrrk./...krrrrrkrrrrk./...krrrkkkkrrrk./..krrrrrrrrrrrk./..krrrrrrrrrrk../..krrrrrrrrrrk../..krrrrrrrrrrk../....kkrrrrrk..../......kkkk....../................/................/................/................',
+  '♻️': '................/......kkkkk...../....kkvvvvvkk.../...kvvkkkkkvvk../..kvvk.....kvvk./..kvvk......kvk./..kvvk.......k../..kvvk........../..kvvk........k./..kvvk.......kk./...kvvk.....kvvk/....kkvvvvvvvk../......kkkkkk..../................/................/................',
+  '💌': '................/................/..kkkkkkkkkkkk../..kwwwwwwwwwwk../..kwkwwwwwwkwk../..kwwkwwwwkwwk../..kwwwkwwkwwwk../..kwwwwkkwwwwk../..kwwwkwwkwwwk../..kwwkwwwwkwwk../..kwkwwwwwwkwk../..kwwwwwwwwwwk../..kkkkkkkkkkkk../................/................/................',
+  '🎉': '................/................/...kk....k..k.../..kppk..kwwk..../..kppk...kk...../.kppppk....kk.../.kppppk...kyyk../..kppppk..k..k../...kppppk...k.../....kppppk....../....kpppppk...../...kppppppk...../...kkkkkkkk...../................/................/................',
+  '💥': '................/......k...k...../...k..kyk.kyk.../....kkyyykkyk.../..kkkyyyyyyykkk./.kyyyyywwwyyyyyk/.kyyyywwwwwyyyyk/..kyyyywwwyyyyk./...kyyyyyyyyyk../....kkyyyyykk.../...k..kyyyk..k../..k....kkk....k./................/................/................/................',
+  '❗': '................/......kkkk....../.....krrrrk...../.....krrrrk...../.....krrrrk...../.....krrrrk...../.....krrrrk...../.....krrrrk...../.....krrrrk...../.....krrrrk...../.....krrrrk...../......kkkk....../................/......kkkk....../.....krrrrk...../......kkkk......',
+  '▶': '................/................/....kkk........./....kwwwk......./....kwwwwk....../....kwwwwwk...../....kwwwwwwk..../....kwwwwwwwk.../....kwwwwwwk..../....kwwwwwk...../....kwwwwk....../....kwwwk......./....kkk........./................/................/................',
+  '🔄': '................/.......y......../....yyyyyyy...../...yyy...yyyy.../..yy.......yyy../...y.......yyyy./...........y.y../..........y...../.....y........../..y.y......y..../.yyyy......yy.../..yyyy...yyy..../...yyyyyyyy...../.......y......../................/................',
+  '🔗': '................/..........kk..../.........k.kk.../........k...kk../.......k.....k../......k.....k.../.....kgk...k..../....k.kgk.k...../...k...kgk....../..k.....k......./.k.....k......../.kk...k........./..kk.k........../...kk.........../................/................',
+  '📲': '................/...kkkkkk......./...kbbbbk.kkkk../...kbccbk...kyk./...kbbbbk..kyyk./...kbbbbk.kyyyk./...kbbbbkkkyyyk./...kbbbbk.kyyyk./...kbbbbk..kyyk./...kbbbbk...kyk./...kbccbk.kkkk../...kbbbbk......./...kkkkkk......./................/................/................',
+  '⏱': '................/......kkk......./.....kgggk....../......kkk......./...kkkkkkkkkkk../..kgggggggggggk./.kgggggggggggggk/.kggggkggggggggk/.kggggkggggggggk/.kggggkggggggggk/.kggggkkkkgggggk/..kgggggggggggk./...kkkkkkkkkkk../................/................/................',
+  '👌': '................/...kkk...kk...../..kxxxk.kxxk..../..kxxxkkkxxk..../..kxxxxxxxxk..../..kxxxxxxxk...../.kxxxxxxxxxk..../.kxxxxxxxxxxk.../.kxxxxxxxxxxk.../..kxxxxxxxxxk.../...kxxxxxxxxk.../....kxxxxxxxk.../.....kxxxxxxk.../......kkkkkk..../................/................',
+  '🔊': '................/................/......k........./.....kkk....k.../....kbbk...kk.../...kbbbk..k.k.../..kbbbbk.k..k.../.kbbbbbk..k.k.../.kbbbbbk..k.k.../..kbbbbk.k..k.../...kbbbk..k.k.../....kbbk...kk.../.....kkk....k.../......k........./................/................',
+  '💾': '................/..kkkkkkkkkkkk../..kbbbbbbbbbbk../..kbwwwwwwwwbk../..kbwggggggwbk../..kbwggggggwbk../..kbwwwwwwwwbk../..kbbbbbbbbbbk../..kbbbbbbbbbbk../..kbbbwwwwbbbk../..kbbbwkkwbbbk../..kbbbwkkwbbbk../..kbbbwwwwbbbk../..kkkkkkkkkkkk../................/................',
+  '🐞': '................/.....kk...kk..../....krrk.krrk.../....krrrrrrrk.../.....krrrrrk..../...kkkkkkkkkkk../..krrkkkkkkrrk../.krrrkwwwwkrrrk./.krrrkwkwwkrrrk./.krrrkwwwwkrrrk./.krrrkwwwwkrrrk./.krrrkwwwwkrrrk./..krrkkkkkkrrk../...kkkkkkkkkk.../................/................',
+  '🎋': '................/...kkkkkkkkkkk../...kvvvvvvvvvk../...kvkkkkkkkvk../...kvvvvvvvvvk../...kvkkkkkkkvk../...kvvvvvvvvvk../...kkkkkkkkkkk../...kvvvvvvvvvk../...kvkkkkkkkvk../...kvvvvvvvvvk../...kvkkkkkkkvk../...kvvvvvvvvvk../...kkkkkkkkkkk../................/................',
+  '🐲': '................/......kkkk....../....kkvvvvkk..../...kvvvvvvvvk.../..kvvvvvvvvvvk../..kvvkkvvkkvvk../..kvvkwvvkwvvk../..kvvvvvvvvvvk../...kvvkkkkvvk.../...kvvvvvvvk..../..kkvvvvvvkk..../.kvvvvvvvvvvk.../.kvvkkvvkkvvk.../..kk..kk..kk..../................/................',
+  '🐠': '................/................/.....kkkkkk...../...kkooooookk.../..kooooooooook../.koowoooooooookk/.kooooooooooooko/.kooooooooooooko/.kooooooooooooko/.kooooooooooookk/..kooooooooook../...kkooooookk.../.....kkkkkk...../................/................/................',
+  '🥇': '...kkk....kkk.../...krrk...kbbk../...krrk...kbbk../....krrk.kbbk.../....krrkkkbbk.../.....kkkkkkk..../....kyyyyyk...../...kyyyyyyyk..../..kkyyywyyykk.../..kyyywwyyyyk.../..kyyyywyyyyk.../..kyyyywyyyyk.../...kyywwwyyk..../...kkyyyyykk..../....kkkykkk...../......kkk.......',
+  '🥈': '...kkk....kkk.../...krrk...kbbk../...krrk...kbbk../....krrk.kbbk.../....krrkkkbbk.../.....kkkkkkk..../....ksssssk...../...ksssssssk..../..kksswwwsskk.../..kssssswsssk.../..kssswwwsssk.../..kssswsssssk.../...ksswwwssk..../...kkssssskk..../....kkkskkk...../......kkk.......',
+  '🥉': '...kkk....kkk.../...krrk...kbbk../...krrk...kbbk../....krrk.kbbk.../....krrkkkbbk.../.....kkkkkkk..../....koooook...../...koooooook..../..kkoowwwookk.../..kooooowoook.../..kooowwwoook.../..kooooowoook.../...koowwwook..../...kkoooookk..../....kkkokkk...../......kkk.......',
+  '🏅': '...kkk....kkk.../...krrk...kbbk../...krrk...kbbk../....krrk.kbbk.../....krrkkkbbk.../.....kkkkkkk..../....kyyyyyk...../...kyyyyyyyk..../..kkyyywyyykk.../..kyyywwyyyyk.../..kyyyywyyyyk.../..kyyyywyyyyk.../...kyywwwyyk..../...kkyyyyykk..../....kkkykkk...../......kkk.......',
+};
+/* 垃圾 emoji 直接复用之前画好的垃圾像素图 */
+const PXE_EXTRA = {
+  '🥾':'trash_boot', '🥫':'trash_can', '🛍':'trash_bag', '🍾':'trash_bottle',
+  '🛞':'trash_tire', '🕸':'trash_net', '🪵':'trash_wood', '📱':'trash_phone',
+  '👟':'trash_shoe', '🍜':'trash_cup', '🧴':'trash_bottle2', '☂':'trash_umbrella',
+  '⌨':'trash_keyboard', '📦':'trash_box', '🍳':'trash_pan', '🦴':'trash_bone',
+};
+
+const _pxeMap = Object.create(null);
+(function () {
+  function makeUrl(rowsStr) {
+    const rows = rowsStr.split('/');
+    const c = document.createElement('canvas');
+    c.width = 16; c.height = 16;
+    const g = c.getContext('2d');
+    for (let y = 0; y < rows.length; y++) {
+      const row = rows[y];
+      for (let x = 0; x < row.length; x++) {
+        const ch = row[x];
+        if (ch === '.') continue;
+        g.fillStyle = PXE_PAL[ch] || '#ff00ff';
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+    return c.toDataURL();
+  }
+  for (const k in PXE_ART) _pxeMap[k.replace(/\uFE0F/g, '')] = makeUrl(PXE_ART[k]);
+  for (const k in PXE_EXTRA) _pxeMap[k.replace(/\uFE0F/g, '')] = trashSprite(PXE_EXTRA[k]);
+})();
+
+const _pxeRe = /\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu;
+
+const _PXE_SKIP = { SCRIPT:1, STYLE:1, TEXTAREA:1, TITLE:1, CANVAS:1 };
+function _pxeTextNode(node) {
+  const par = node.parentNode;
+  if (par && par.nodeType === 1 && _PXE_SKIP[par.tagName]) return;
+  const text = node.nodeValue;
+  if (!text || text.length > 4000) return;
+  _pxeRe.lastIndex = 0;
+  let m, last = 0, frag = null;
+  while ((m = _pxeRe.exec(text))) {
+    const url = _pxeMap[m[0].replace(/\uFE0F/g, '')];
+    if (!url) continue;
+    if (!frag) frag = document.createDocumentFragment();
+    if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+    const img = document.createElement('img');
+    img.className = 'pxe';
+    img.alt = '';
+    img.src = url;
+    img.draggable = false;
+    frag.appendChild(img);
+    last = m.index + m[0].length;
+  }
+  if (!frag) return;
+  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+  if (node.parentNode) node.parentNode.replaceChild(frag, node);
+}
+
+function _pxeWalk(root) {
+  if (!root) return;
+  if (root.nodeType === 1) {
+    const tag = root.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'CANVAS' || tag === 'TEXTAREA' || tag === 'TITLE') return;
+  }
+  if (root.nodeType === 3) { _pxeTextNode(root); return; }
+  const it = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+  const nodes = [];
+  while (it.nextNode()) nodes.push(it.currentNode);
+  for (let i = 0; i < nodes.length; i++) {
+    const pn = nodes[i].parentNode;
+    if (pn && pn.nodeType === 1 && _PXE_SKIP[pn.tagName]) continue;
+    _pxeTextNode(nodes[i]);
+  }
+}
+
+/* 之后任何 innerHTML / textContent 新写进来的 emoji 也会自动换成像素图 */
+(function () {
+  _pxeWalk(document.body);
+  const mo = new MutationObserver(function (muts) {
+    for (let i = 0; i < muts.length; i++) {
+      const mu = muts[i];
+      if (mu.type === 'characterData') { _pxeTextNode(mu.target); continue; }
+      for (let j = 0; j < mu.addedNodes.length; j++) {
+        const n = mu.addedNodes[j];
+        if (n.nodeType === 3) _pxeTextNode(n);
+        else if (n.nodeType === 1) _pxeWalk(n);
+      }
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true, characterData: true });
 })();
 
 requestAnimationFrame(frame);
