@@ -208,6 +208,13 @@ body{margin:0;height:100%}
   .gateSmall{display:block;width:100%;margin-top:10px;background:none;border:none;color:#8aa9c4;font-family:inherit;font-size:15px;cursor:pointer;text-decoration:underline}
   .gateErr{color:var(--red);font-size:15px;text-align:center;margin-top:6px;min-height:18px}
   .gateHint{font-size:15px;color:#8aa9c4;text-align:center;margin-top:2px}
+  #gateSaves{margin-top:8px;border-top:1px dashed #2b4a6b;padding-top:6px;max-height:230px;overflow-y:auto}
+  .gateSaveRow{display:flex;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid #1d3650}
+  .gateSaveRow .gname{font-weight:800;color:var(--ink);font-size:16px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .gateSaveRow .gmeta{font-size:13px;color:#8aa9c4;white-space:nowrap}
+  .gateSaveRow button{font-family:inherit;font-size:14px;font-weight:800;border-radius:7px;padding:4px 8px;border:2px solid #2f5d8c;background:#173a5c;color:var(--ink);cursor:pointer;flex:none}
+  .gateSaveRow button.del{border-color:#7a3340;background:#3a1c26;color:#ff9aa8}
+  .gateSaveEmpty{font-size:14px;color:#8aa9c4;text-align:center;padding:8px}
 
   #err{position:fixed;left:0;right:0;bottom:0;background:rgba(120,0,0,.92);color:#ffd7d7;
     font:12px/1.5 monospace;padding:8px 12px;z-index:99;white-space:pre-wrap;display:none}
@@ -326,6 +333,11 @@ body{margin:0;height:100%}
       <button class="go" id="gateGo">进入游戏</button>
       <button id="gateRand">🎲 随机名字</button>
     </div>
+    <div class="gateBtns" style="margin-top:8px">
+      <button id="gateFind" onclick="openSaveFinder()" style="font-size:15px;padding:8px">🔎 寻找已有存档</button>
+      <button id="gateNew" onclick="gateNewSave()" style="font-size:15px;padding:8px">＋ 新建存档</button>
+    </div>
+    <div id="gateSaves" style="display:none"></div>
     <button class="gateSmall" id="gateAuthorLink" onclick="openAuthorBox()">🔑 作者暗号</button>
     <div id="gateAuthorBox" style="display:none">
       <input id="gateCode" maxlength="4" inputmode="numeric" placeholder="4 位数字暗号" style="margin-top:8px;font-size:17px">
@@ -733,6 +745,7 @@ function showGate() {
   inp.value = playerName || '';
   gateErr('');
   $('#gateAuthorBox').style.display = 'none';
+  const _gs = $('#gateSaves'); if (_gs) _gs.style.display = 'none';
   setTimeout(() => { try { inp.focus(); } catch (e) {} }, 40);
 }
 
@@ -838,6 +851,94 @@ window.switchPlayer = function () {
   if (state === 'fight' || state === 'bite' || state === 'casting') { toast('现在不能换人哦～'); return; }
   $('#modal').classList.remove('show');
   showGate();
+};
+
+/* ---- 🔎 寻找已有存档 / ＋ 新建存档 ---- */
+function listLocalSaves() {
+  const list = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || k.indexOf(SAVE_PREFIX) !== 0) continue;
+      const name = k.slice(SAVE_PREFIX.length);
+      if (!name) continue;
+      let d = null;
+      try { d = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+      if (!d || typeof d !== 'object') continue;
+      list.push({
+        name,
+        coins: d.coins | 0,
+        caught: (d.stats && d.stats.caught) | 0,
+        best: (d.stats && d.stats.best) || '',
+        isAuthor: name === AUTHOR_NAME,
+      });
+    }
+  } catch (e) {}
+  list.sort((a, b) => b.coins - a.coins);
+  return list;
+}
+
+function renderGateSaves() {
+  const box = $('#gateSaves');
+  if (!box) return;
+  const saves = listLocalSaves();
+  window._gateSaves = saves;
+  let rows = '';
+  if (!saves.length) {
+    rows = '<div class="gateSaveEmpty">这台设备还没有存档 —— 输入名字点「进入游戏」就能新建一个～</div>';
+  } else {
+    saves.forEach((s, i) => {
+      const btn = s.isAuthor
+        ? '<button onclick="closeGateSaves(); openAuthorBox()">🔑 暗号进</button>'
+        : '<button onclick="loadGateSave(' + i + ')">读档</button>';
+      rows += '<div class="gateSaveRow"><span class="gname">' + escHtml(s.name) + '</span>'
+        + '<span class="gmeta">💰' + s.coins + (s.caught ? ' · 钓 ' + s.caught + ' 条' : '') + (s.best ? ' · ' + escHtml(s.best) : '') + '</span>'
+        + btn + '<button class="del" onclick="deleteGateSave(' + i + ')">删</button></div>';
+    });
+  }
+  box.innerHTML = '<div class="gateHint" style="margin-bottom:4px">🔎 这台设备里的存档（' + saves.length + ' 个）</div>' + rows;
+  box.style.display = 'block';
+}
+
+window.openSaveFinder = function () {
+  const box = $('#gateSaves');
+  if (!box) return;
+  if (box.style.display === 'block') { box.style.display = 'none'; return; }
+  renderGateSaves();
+};
+
+window.closeGateSaves = function () {
+  const b = $('#gateSaves');
+  if (b) b.style.display = 'none';
+};
+
+window.loadGateSave = function (i) {
+  const s = (window._gateSaves || [])[i];
+  if (!s) return;
+  if (s.isAuthor) { closeGateSaves(); openAuthorBox(); return; }
+  closeGateSaves();
+  enterAs(s.name, false);
+};
+
+window.deleteGateSave = function (i) {
+  const s = (window._gateSaves || [])[i];
+  if (!s) return;
+  if (!confirm('删掉「' + s.name + '」的存档？删了就找不回来啦')) return;
+  try { localStorage.removeItem(saveKeyFor(s.name)); } catch (e) {}
+  renderGateSaves();
+};
+
+window.gateNewSave = function () {
+  const inp = $('#gateName');
+  const name = ((inp && inp.value) || '').trim().slice(0, 12);
+  if (!name) { gateErr('先在上面输入一个名字，再点「新建存档」'); try { inp.focus(); } catch (e) {} return; }
+  if (name === AUTHOR_NAME) { gateErr('这个名字是作者的 —— 要输「作者暗号」才能进'); return; }
+  let exists = false;
+  try { exists = !!localStorage.getItem(saveKeyFor(name)); } catch (e) {}
+  if (exists && !confirm('「' + name + '」已经有一份存档了。\n新建会清空这份旧存档，确定吗？')) return;
+  if (exists) { try { localStorage.removeItem(saveKeyFor(name)); } catch (e) {} }
+  gateErr('');
+  enterAs(name, false);
 };
 
 $('#gateGo').addEventListener('click', () => enterAs($('#gateName').value));
@@ -2778,7 +2879,7 @@ function openHelp() {
     <p><b>10. 鱼篓</b>：🧺 鱼篓能升级！越大能装的鱼越多：20 → 30 → 45 → 65 → 90 条。</p>
     <p><b>11. 留言板</b>：点「💬 留言板」就能直接留言 —— 不用邮箱，写好点「📮 发送留言」就行。</p>
     <p><b>12. 鱼饵</b>：🪱 鱼饵有 4 种（蚯蚓免费 / 玉米 / 虾肉 / 秘制饵）—— 每次抛竿消耗 1 个，不同鱼饵会让不同的鱼更爱咬钩、咬得更快。</p>
-    <p><b>13. 名字存档</b>：进来先输名字 → 一个名字一份存档（同名再进就读回来）；可以点 🎲 随机名字；点顶部的 👤 名字可以换人。作者输暗号可进作者存档（暗号输错 2 次锁 5 分钟，之后自动恢复 2 次机会）。</p>
+    <p><b>13. 名字存档</b>：进来先输名字 → 一个名字一份存档（同名再进就读回来）；可以点 🎲 随机名字；点顶部的 👤 名字可以换人。作者输暗号可进作者存档（暗号输错 2 次锁 5 分钟，之后自动恢复 2 次机会）。名字门还有「🔎 寻找已有存档」（列出这台设备里的存档，一键读档/删档）和「＋ 新建存档」两个按钮（同名会先确认清空旧档）。</p>
     <p><b>14. 存档码</b>：⚙ 设置 → 「🎫 存档码」→ 生成一个 <b>4 位数字</b>；在别的浏览器/电脑输入这个数字就能读回这份存档。</p>
 <p><b>15. 🗑️ 垃圾 / 垃圾桶</b>：咬钩时 <b>42%</b> 概率是垃圾（破靴子、易拉罐、旧轮胎…）。垃圾也会放进鱼篓，但只能在「🗑️ 垃圾桶」卖掉换金币。</p>
 <p><b>16. 😭 没钓上来</b>：收线到 100% 之后，有 <b>5%</b> 的概率会脱钩——鱼就跑了（会弹一个「没钓上来」的提示）。</p>
