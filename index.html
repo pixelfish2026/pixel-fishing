@@ -752,7 +752,7 @@ function showGate() {
 function enterAs(name, silent, viaCode) {
   name = (name || '').trim().slice(0, 12);
   if (!name) { gateErr('先输入一个名字吧～'); return false; }
-  if (name === AUTHOR_NAME && !viaCode) { gateErr('这个名字是作者的 —— 要输「作者暗号」才能进'); return false; }
+  if ((name === AUTHOR_NAME || name === '匿名钓鱼大师') && !viaCode) { gateErr('这个名字是作者的 —— 要输「作者暗号」才能进'); return false; }
   playerName = name;
   SAVE_KEY = saveKeyFor(name);
   let existed = false;
@@ -870,7 +870,7 @@ function listLocalSaves() {
         coins: d.coins | 0,
         caught: (d.stats && d.stats.caught) | 0,
         best: (d.stats && d.stats.best) || '',
-        isAuthor: name === AUTHOR_NAME,
+        isAuthor: name === AUTHOR_NAME || name === '匿名钓鱼大师',
       });
     }
   } catch (e) {}
@@ -3747,11 +3747,13 @@ $('#btnExit').addEventListener('click', () => window.exitGame());
 try {
   const oldV1 = localStorage.getItem('pixelFishing_v1');
   if (oldV1 && !localStorage.getItem(saveKeyFor(AUTHOR_NAME))) localStorage.setItem(saveKeyFor(AUTHOR_NAME), oldV1);
-  // 作者改名（旧名「匿名钓鱼大师」→「作者」）：把旧 key 的作者存档搬到新 key
+  // 作者改名（旧名「匿名钓鱼大师」→「作者」）：旧「匿名钓鱼大师」存档顶替现在的「作者」存档，并删掉旧 key
   try {
     const oldAuthorKey = saveKeyFor('匿名钓鱼大师');
-    if (!localStorage.getItem(saveKeyFor(AUTHOR_NAME)) && localStorage.getItem(oldAuthorKey)) {
-      localStorage.setItem(saveKeyFor(AUTHOR_NAME), localStorage.getItem(oldAuthorKey));
+    const oldAuthorRaw = localStorage.getItem(oldAuthorKey);
+    if (oldAuthorRaw) {
+      localStorage.setItem(saveKeyFor(AUTHOR_NAME), oldAuthorRaw);   // 旧存档顶替现在的作者存档
+      localStorage.removeItem(oldAuthorKey);                          // 旧名字的存档删掉，不再重复出现
     }
   } catch (e) {}
   authorTries = parseInt(localStorage.getItem(AUTHOR_TRIES_KEY) || '0', 10) || 0;
