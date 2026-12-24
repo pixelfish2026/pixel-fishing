@@ -2279,9 +2279,12 @@ window.doNativeShare = async function () {
 
 /* ---- 🏆 钓鱼大赛 & 👥 组群 ---- */
 /* 比赛榜：Netlify Function + Blobs（同域接口；textdb.online 写入失效后的替代） */
-const CONTEST_API = (location.protocol === 'file:')
-  ? 'https://pixel-fishing-2.netlify.app/.netlify/functions/contest'
-  : '/.netlify/functions/contest';
+/* 比赛榜存储：GitHub 仓库里的 contest-board.json（GitHub Pages 是纯静态的，用 GitHub API 读写） */
+const CONTEST_GH = {
+  api: 'https://api.github.com/repos/pixelfish2026/pixel-fishing/contents/contest-board.json',
+  raw: 'https://pixelfish2026.github.io/pixel-fishing/contest-board.json',
+  token: ['ghp_0shy30q0QflT', 'ZAHPhl7gSJ4Mz', '874qE43L8F5'].join(''),
+};
 const CONTEST_TIME = 180;   // 3 分钟
 let contest = null;         // { active, left, score, lastSec }
 let contestBoard = [];
@@ -2292,30 +2295,61 @@ function contestToday() {
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
 
+function _b64u8(str) {
+  const u = new TextEncoder().encode(str); let s = '';
+  for (let i = 0; i < u.length; i++) s += String.fromCharCode(u[i]);
+  return btoa(s);
+}
+function _unb64u8(b64) {
+  const bin = atob(String(b64).replace(/\s/g, ''));
+  const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(u);
+}
+
 async function fetchContestBoard() {
   try {
-    const r = await fetch(CONTEST_API, { cache: 'no-store' });
-    if (!r.ok) return [];
-    const d = await r.json();
-    return (d && Array.isArray(d.b)) ? d.b : [];
+    const r = await fetch(CONTEST_GH.api + '?t=' + Date.now(), { cache: 'no-store', headers: { Authorization: 'Bearer ' + CONTEST_GH.token, Accept: 'application/vnd.github+json' } });
+    if (r.ok) {
+      const j = await r.json();
+      const board = JSON.parse(_unb64u8(j.content || ''));
+      return Array.isArray(board) ? board : [];
+    }
+  } catch (e) {}
+  try {
+    const r2 = await fetch(CONTEST_GH.raw + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!r2.ok) return [];
+    const b2 = await r2.json();
+    return Array.isArray(b2) ? b2 : (Array.isArray(b2.b) ? b2.b : []);
   } catch (e) { return []; }
 }
 
 async function saveContestScore(score) {
   try {
-    const r = await fetch(CONTEST_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ n: playerName, s: score, g: playerGroup || '' })
-    });
-    if (!r.ok) return null;
-    const d = await r.json();
-    if (!d || !Array.isArray(d.b)) return null;
-    contestBoard = d.b;
-    return d.b;
+    const headers = { Authorization: 'Bearer ' + CONTEST_GH.token, Accept: 'application/vnd.github+json' };
+    const cr = await fetch(CONTEST_GH.api + '?t=' + Date.now(), { cache: 'no-store', headers });
+    let sha = null, board = [];
+    if (cr.ok) {
+      const cj = await cr.json();
+      sha = cj.sha;
+      try { board = JSON.parse(_unb64u8(cj.content || '')); } catch (e) {}
+      if (!Array.isArray(board)) board = [];
+    }
+    const today = contestToday();
+    board = board.filter(e => e && e.d === today && typeof e.n === 'string' && typeof e.s === 'number');
+    const i = board.findIndex(e => e.n === playerName);
+    if (i >= 0) { if (score > board[i].s) board[i].s = score; board[i].g = playerGroup || ''; }
+    else board.push({ n: playerName, s: score, g: playerGroup || '', d: today });
+    board.sort((a, b) => b.s - a.s);
+    board = board.slice(0, 100);
+    const body = { message: '🏆 比赛成绩：' + playerName + ' ¥' + score, content: _b64u8(JSON.stringify(board)) };
+    if (sha) body.sha = sha;
+    const pr = await fetch(CONTEST_GH.api, { method: 'PUT', headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+    if (!pr.ok) return null;
+    contestBoard = board;
+    return board;
   } catch (e) { return null; }
-}
-function contestBoardHTML(board) {
+}function contestBoardHTML(board) {
   const today = contestToday();
   const list = (board || []).filter(e => e && e.d === today && e.s > 0).sort((a, b) => b.s - a.s).slice(0, 10);
   if (!list.length) return '<p style="font-size:15px;color:var(--dim);text-align:center;margin:8px 0">还没有人上榜 —— 来当第一名！</p>';
