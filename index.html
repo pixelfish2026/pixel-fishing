@@ -1003,6 +1003,12 @@ function _sceneDam(g) {
   for (let i = 0; i < 24; i++) g.fillRect(50 + i * 17, 118 + (i % 3) * 2, 10, 2);
   g.fillStyle = 'rgba(255,255,255,.28)';
   for (let i = 0; i < 16; i++) g.fillRect(58 + i * 24, 126 + (i % 4) * 3, 14, 2);
+  // 坝顶路灯（白天只是灯柱；晚上亮 — drawDamLampGlow）
+  g.fillStyle = '#8a9aa8'; g.fillRect(205, 20, 2, 20);
+  g.fillStyle = '#7c8c99'; g.fillRect(203, 37, 6, 4);
+  g.fillStyle = '#6e8297'; g.fillRect(200, 10, 12, 3);
+  g.fillStyle = '#e6f0f8'; g.fillRect(202, 13, 8, 5);
+  g.fillStyle = '#6e8297'; g.fillRect(201, 18, 10, 2);
 }
 
 /* 高山湖：雪山 + 松林 + 清澈湖水 */
@@ -1090,6 +1096,38 @@ function drawDamCar() {
   ctx.textAlign = 'center';
   ctx.fillText('测', cx + 21, gy - 5.5);
   ctx.textAlign = 'start';
+}
+
+/* 💡 大坝路灯：晚上亮（暖黄光晕 + 光锥 + 亮灯头） */
+function drawDamLampGlow() {
+  if ((SPOTS[spotIdx] || SPOTS[0]).id !== 'dam') return;
+  const a = nightAmt;
+  if (a <= 0.001) return;
+  const x = 206, y = 15;   // 灯头中心
+  const pulse = 0.92 + 0.08 * Math.sin(t * 2.2);
+  // 暖黄光晕
+  const gl = ctx.createRadialGradient(x, y, 2, x, y, 70);
+  gl.addColorStop(0, 'rgba(255,236,150,' + (0.50 * a * pulse).toFixed(3) + ')');
+  gl.addColorStop(0.45, 'rgba(255,236,150,' + (0.20 * a * pulse).toFixed(3) + ')');
+  gl.addColorStop(1, 'rgba(255,236,150,0)');
+  ctx.fillStyle = gl;
+  ctx.beginPath(); ctx.arc(x, y, 70, 0, Math.PI * 2); ctx.fill();
+  // 往下照的光锥
+  const cone = ctx.createLinearGradient(0, y, 0, 50);
+  cone.addColorStop(0, 'rgba(255,240,170,' + (0.30 * a * pulse).toFixed(3) + ')');
+  cone.addColorStop(1, 'rgba(255,240,170,0)');
+  ctx.fillStyle = cone;
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y + 3);
+  ctx.lineTo(x + 4, y + 3);
+  ctx.lineTo(x + 26, 50);
+  ctx.lineTo(x - 26, 50);
+  ctx.closePath(); ctx.fill();
+  // 亮起来的灯头
+  ctx.globalAlpha = a;
+  ctx.fillStyle = '#fff7cc'; ctx.fillRect(202, 13, 8, 5);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(204, 14, 4, 3);
+  ctx.globalAlpha = 1;
 }
 
 function buildSceneCache() {
@@ -1970,6 +2008,7 @@ function frame(ts) {
   drawBiteBubble();
   drawParticles();
   if (nightAmt > 0.001) drawNight();
+  drawDamLampGlow();                            // 💡 大坝路灯晚上亮
 
   // 咬钩倒计时条
   if (state === 'bite') {
