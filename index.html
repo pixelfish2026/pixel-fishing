@@ -697,7 +697,7 @@ function load() {
 /* ----------------------------- 玩家 & 多存档 ----------------------------- */
 const SAVE_PREFIX = 'pixelFishing_v2::';
 const AUTHOR_CODE = '7406';
-const AUTHOR_NAME = '匿名钓鱼大师';
+const AUTHOR_NAME = '作者';
 let playerName = '';
 let authorTries = 0;
 
@@ -2547,7 +2547,7 @@ function gbRender() {
   for (const m of list) {
     const item = document.createElement('div'); item.className = 'gbItem';
     const head = document.createElement('div'); head.className = 'gbHead';
-    const nm = document.createElement('b'); nm.textContent = m.n || '匿名钓鱼大师';
+    const nm = document.createElement('b'); nm.textContent = m.n || '作者';
     const tm = document.createElement('span'); tm.textContent = gbTime(m.d);
     head.appendChild(nm); head.appendChild(tm);
     const body = document.createElement('div'); body.className = 'gbBody'; body.textContent = m.t || '';
@@ -2591,7 +2591,7 @@ window.gbSend = async function () {
   if (!textEl || !btn) return;
   const text = (textEl.value || '').trim();
   if (!text) { toast('先写点什么吧～'); return; }
-  const name = ((nameEl && nameEl.value) || '').trim().slice(0, 12) || '匿名钓鱼大师';
+  const name = ((nameEl && nameEl.value) || '').trim().slice(0, 12) || '作者';
   btn.disabled = true; btn.textContent = '发送中…';
   try {
     let msgs = [];
@@ -3159,7 +3159,7 @@ function openSettings() {
       <p>这是一个从一行代码开始的像素小游戏。它的每一点变化，都是我一句一句「加一个」才有的 —— 暂停、退出、设置、更大的字、20 根鱼竿、能升级的鱼篓、按现实价标的价钱，还有这封信。</p>
       <p>谢谢你愿意一竿一竿地等鱼上钩。</p>
       <p>愿你每次抛竿都有好鱼情，<br>愿你钓到黄金锦鲤的时候开心一整天，<br>愿你的线永远不炸。🎣</p>
-      <p class="sign" onclick="signClick()">—— 匿名钓鱼大师<br>2026 年 12 月 20 日</p>
+      <p class="sign" onclick="signClick()">—— 作者<br>2026 年 12 月 20 日</p>
       <p style="font-size:15px;color:var(--dim);margin-top:6px">如果你在 GitHub 上看到这封信：欢迎来玩，也欢迎告诉我你钓到了什么 🐟</p>
     </div>
 
@@ -3396,7 +3396,7 @@ window.signClick = function () {
         <p>谢谢你陪我一句一句地「加一个」。</p>
         <p>从一条小鱼，到 20 根鱼竿、5 级鱼篓、彩虹鱼、夜空和留言板 —— 都是因为你愿意想、愿意试、愿意说。</p>
         <p>愿你永远对好玩的东西保持好奇。</p>
-        <p class="sign">—— 匿名钓鱼大师</p>
+        <p class="sign">—— 作者</p>
       </div>
       <button class="closeBtn" onclick="closeModal()">收下 💌</button>
     `);
@@ -3542,10 +3542,17 @@ $('#btnPause').addEventListener('click', togglePause);
 $('#btnExit').addEventListener('click', () => window.exitGame());
 
 /* ----------------------------- 启动 ----------------------------- */
-// 老存档（v1）→ 迁移给作者（匿名钓鱼大师）
+// 老存档（v1）→ 迁移给作者（旧名 匿名钓鱼大师）
 try {
   const oldV1 = localStorage.getItem('pixelFishing_v1');
   if (oldV1 && !localStorage.getItem(saveKeyFor(AUTHOR_NAME))) localStorage.setItem(saveKeyFor(AUTHOR_NAME), oldV1);
+  // 作者改名（旧名「匿名钓鱼大师」→「作者」）：把旧 key 的作者存档搬到新 key
+  try {
+    const oldAuthorKey = saveKeyFor('匿名钓鱼大师');
+    if (!localStorage.getItem(saveKeyFor(AUTHOR_NAME)) && localStorage.getItem(oldAuthorKey)) {
+      localStorage.setItem(saveKeyFor(AUTHOR_NAME), localStorage.getItem(oldAuthorKey));
+    }
+  } catch (e) {}
   authorTries = parseInt(localStorage.getItem(AUTHOR_TRIES_KEY) || '0', 10) || 0;
   authorLockUntil = parseInt(localStorage.getItem(AUTHOR_LOCK_KEY) || '0', 10) || 0;
   if (authorLockUntil && authorLockUntil <= Date.now()) {
