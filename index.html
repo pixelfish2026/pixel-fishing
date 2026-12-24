@@ -885,44 +885,198 @@ function pixCircle(cx, cy, r, color) {
 
 /* ---------- 静态场景缓存：每帧只 drawImage 一次（性能优化） ---------- */
 let sceneCache = null;
+let sceneCacheSpot = -1;
+
+function _fillSky(g, a, b, c) {
+  const skyGrad = g.createLinearGradient(0, 0, 0, WATER_Y);
+  skyGrad.addColorStop(0, a); skyGrad.addColorStop(0.45, b); skyGrad.addColorStop(1, c);
+  g.fillStyle = skyGrad; g.fillRect(0, 0, W, WATER_Y);
+}
+function _fillWaterGrad(g, a, b, c) {
+  const grad = g.createLinearGradient(0, WATER_Y, 0, H);
+  grad.addColorStop(0, a); grad.addColorStop(0.5, b); grad.addColorStop(1, c);
+  g.fillStyle = grad; g.fillRect(0, WATER_Y, W, H - WATER_Y);
+}
+function _terrain(g, topAt, color) {
+  g.fillStyle = color;
+  for (let x = 0; x < W; x++) { const y = Math.round(topAt(x)); g.fillRect(x, y, 1, WATER_Y - y + 1); }
+}
+function _ridgeAt(x, pts) {
+  let j = 0;
+  while (j < pts.length - 2 && x >= pts[j + 1][0]) j++;
+  const a = pts[j], b = pts[j + 1];
+  return a[1] + (b[1] - a[1]) * ((x - a[0]) / ((b[0] - a[0]) || 1));
+}
+function _pine(g, x, baseY, h, col) {
+  g.fillStyle = col;
+  for (let i = 0; i < h; i++) {
+    const w = Math.round(1 + i * 0.42);
+    g.fillRect(x - w, baseY - h + i, w * 2 + 1, 1);
+  }
+  g.fillStyle = '#4a3520'; g.fillRect(x, baseY - 1, 1, 5);
+}
+
+/* 小池塘：绿山 + 荷叶 + 芦苇 */
+function _scenePond(g) {
+  _terrain(g, ridgeYAt, '#3d7d6e');
+  g.fillStyle = '#55987f';
+  for (let x = 0; x < W; x++) g.fillRect(x, ridgeYAt(x), 1, 1);
+  g.fillStyle = '#2c6658'; g.fillRect(0, 112, 480, 6);
+  for (let i = 0; i < 24; i++) { const x = i * 20 + (i % 3) * 5; g.fillRect(x, 108 + (i % 4) * 2, 2, 6); }
+  _fillWaterGrad(g, '#2f92bd', '#1c648b', '#0a3552');
+  g.fillStyle = 'rgba(8,42,52,.20)';
+  for (let x = 0; x < W; x++) { const d = Math.round((WATER_Y - ridgeYAt(x)) * 0.42); if (d > 0) g.fillRect(x, WATER_Y + 1, 1, d); }
+  // 荷叶
+  for (const [cx, cy, rx, ry] of [[338, 208, 20, 7], [428, 242, 28, 9], [266, 236, 16, 6], [452, 176, 14, 5], [378, 252, 18, 6]]) {
+    g.fillStyle = '#2f7d50';
+    g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#4ea36a';
+    g.beginPath(); g.ellipse(cx - 2, cy - 1, rx * 0.62, ry * 0.55, 0, 0, Math.PI * 2); g.fill();
+  }
+  // 小荷花
+  g.fillStyle = '#ff8fc5'; g.fillRect(428, 229, 4, 2); g.fillRect(425, 231, 10, 2);
+  g.fillStyle = '#fff0f8'; g.fillRect(429, 230, 2, 1);
+  // 芦苇
+  for (let i = 0; i < 6; i++) {
+    const bx = 438 + i * 6;
+    g.fillStyle = '#2e6b45'; g.fillRect(bx, 92 - i * 2, 2, 46 + i * 2);
+    g.fillStyle = '#7a4e20'; g.fillRect(bx, 88 - i * 2, 2, 7);
+  }
+}
+
+/* 河边：远岸树丛 + 芦苇 + 小木船 */
+function _sceneRiver(g) {
+  _terrain(g, x => 97 + Math.sin(x * 0.021) * 6 + Math.sin(x * 0.055) * 2, '#4d8b83');
+  for (let i = 0; i < 14; i++) {
+    const x = 10 + i * 35, ty = 82 + (i % 3) * 4;
+    g.fillStyle = i % 2 ? '#2f6f5e' : '#377a62';
+    g.beginPath(); g.arc(x, ty + 12, 12, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#215a4b';
+    g.beginPath(); g.arc(x + 4, ty + 18, 8, 0, Math.PI * 2); g.fill();
+  }
+  g.fillStyle = '#2c6658'; g.fillRect(0, 108, W, 8);
+  g.fillStyle = '#c8ad74'; g.fillRect(0, 114, W, 4);
+  _fillWaterGrad(g, '#3ea6c8', '#1f6f96', '#0c3b59');
+  g.fillStyle = 'rgba(8,42,52,.16)'; g.fillRect(0, WATER_Y + 1, W, 10);
+  for (let i = 0; i < 7; i++) {
+    const bx = 440 + i * 5;
+    g.fillStyle = '#2e6b45'; g.fillRect(bx, 86 - (i % 3) * 6, 2, 48 + (i % 3) * 6);
+    g.fillStyle = '#7a4e20'; g.fillRect(bx, 80 - (i % 3) * 6, 2, 8);
+  }
+  // 小木船
+  g.fillStyle = '#5b3a1c'; g.fillRect(300, 202, 54, 4);
+  g.fillStyle = '#8a5a2b'; g.fillRect(306, 199, 42, 4);
+  g.fillStyle = '#c79a5a'; g.fillRect(308, 199, 38, 1);
+  g.fillStyle = '#5b3a1c'; g.fillRect(316, 206, 24, 3);
+  g.fillStyle = '#3a2a18'; g.fillRect(330, 195, 2, 5);
+}
+
+/* 大坝：混凝土坝体 + 泄洪口 + 闸楼 */
+function _sceneDam(g) {
+  _terrain(g, x => 100 + Math.sin(x * 0.02) * 4, '#5b8479');
+  g.fillStyle = '#6f7f8c'; g.fillRect(0, 46, W, WATER_Y - 46);
+  g.fillStyle = '#a9b8c4'; g.fillRect(0, 40, W, 8);
+  g.fillStyle = '#7c8c99'; g.fillRect(0, 48, W, 3);
+  g.fillStyle = '#d5e0e8'; g.fillRect(0, 34, W, 2);
+  for (let x = 0; x < W; x += 14) g.fillRect(x, 34, 2, 8);
+  g.fillStyle = 'rgba(42,60,74,.35)';
+  for (let y = 58; y < WATER_Y; y += 13) g.fillRect(0, y, W, 1);
+  for (const bx of [46, 190, 334]) {
+    g.fillStyle = '#556572'; g.fillRect(bx, 56, 100, 62);
+    g.fillStyle = '#7ed6f0'; g.fillRect(bx + 8, 64, 84, 54);
+    g.fillStyle = '#c8f2ff';
+    for (let i = 0; i < 4; i++) g.fillRect(bx + 14 + i * 18, 64, 3, 54);
+    g.fillStyle = 'rgba(255,255,255,.45)';
+    for (let i = 0; i < 4; i++) g.fillRect(bx + 12 + i * 18, 84 + (i % 2) * 12, 16, 2);
+    g.fillStyle = '#3d4a55'; g.fillRect(bx + 4, 60, 92, 5);
+  }
+  // 闸楼
+  g.fillStyle = '#93a5b4'; g.fillRect(228, 24, 44, 22);
+  g.fillStyle = '#c7d5e0'; g.fillRect(228, 22, 44, 3);
+  g.fillStyle = '#3a4a58'; g.fillRect(238, 31, 8, 8); g.fillRect(253, 31, 8, 8);
+  _fillWaterGrad(g, '#2a7c9e', '#155777', '#07334a');
+  // 泄洪水花
+  g.fillStyle = 'rgba(255,255,255,.55)';
+  for (let i = 0; i < 24; i++) g.fillRect(50 + i * 17, 118 + (i % 3) * 2, 10, 2);
+  g.fillStyle = 'rgba(255,255,255,.28)';
+  for (let i = 0; i < 16; i++) g.fillRect(58 + i * 24, 126 + (i % 4) * 3, 14, 2);
+}
+
+/* 高山湖：雪山 + 松林 + 清澈湖水 */
+function _sceneLake(g) {
+  const P = [[0,104],[30,82],[58,64],[82,76],[112,40],[140,72],[175,90],[205,98],[238,72],[268,52],[292,80],[330,44],[356,74],[390,92],[420,62],[450,84],[480,100]];
+  _terrain(g, x => _ridgeAt(x, P), '#5f7f96');
+  g.fillStyle = '#eaf4ff';
+  for (let x = 0; x < W; x++) {
+    const y = Math.round(_ridgeAt(x, P));
+    if (y < 80) g.fillRect(x, y, 1, Math.min(24, 88 - y));
+  }
+  // 近岸草坡
+  g.fillStyle = '#376f5f';
+  for (let x = 0; x < W; x++) { const y = 108 + Math.round(Math.sin(x * 0.03) * 2); g.fillRect(x, y, 1, WATER_Y - y + 1); }
+  for (let i = 0; i < 12; i++) {
+    const x = 16 + i * 40;
+    _pine(g, x, 112 + (i % 2) * 2, 14 + (i % 3) * 3, i % 2 ? '#1d5a4a' : '#236a55');
+  }
+  _fillWaterGrad(g, '#57b7d8', '#237a9f', '#0b3d60');
+  g.fillStyle = 'rgba(225,245,255,.16)';
+  for (let x = 0; x < W; x++) { const d = Math.round((WATER_Y - _ridgeAt(x, P)) * 0.3); if (d > 0) g.fillRect(x, WATER_Y + 1, 1, d); }
+}
+
+/* 海边：远岛 + 灯塔 + 帆船 + 海鸥 */
+function _sceneSea(g) {
+  g.fillStyle = '#3a7078';
+  g.beginPath(); g.moveTo(36, WATER_Y); g.lineTo(54, 108); g.lineTo(78, 112); g.lineTo(100, 104); g.lineTo(130, WATER_Y); g.closePath(); g.fill();
+  g.fillStyle = '#2e6570';
+  g.beginPath(); g.moveTo(420, WATER_Y); g.lineTo(438, 110); g.lineTo(462, 114); g.lineTo(480, 108); g.lineTo(480, WATER_Y); g.closePath(); g.fill();
+  // 灯塔
+  g.fillStyle = '#eef3f8'; g.fillRect(448, 88, 8, 22);
+  g.fillStyle = '#e05555'; g.fillRect(448, 92, 8, 4); g.fillRect(448, 100, 8, 4);
+  g.fillStyle = '#ffe27a'; g.fillRect(449, 83, 6, 5);
+  g.fillStyle = '#e05555'; g.fillRect(448, 81, 8, 3);
+  // 海鸥
+  g.fillStyle = '#f4fbff';
+  for (const [gx, gy] of [[120, 42], [150, 30], [88, 34], [300, 24]]) {
+    g.fillRect(gx, gy, 3, 1); g.fillRect(gx + 4, gy - 2, 3, 1); g.fillRect(gx - 3, gy - 2, 3, 1); g.fillRect(gx + 1, gy + 1, 1, 1);
+  }
+  _fillWaterGrad(g, '#3aa6cd', '#1e6e98', '#0a3a5a');
+  g.fillStyle = 'rgba(255,255,255,.15)'; g.fillRect(0, WATER_Y + 1, W, 6);
+  // 帆船
+  g.fillStyle = '#5b3a1c'; g.fillRect(338, 176, 54, 6);
+  g.fillStyle = '#8a5a2b'; g.fillRect(344, 182, 42, 3);
+  g.fillStyle = '#f7f1dd';
+  for (let i = 0; i < 26; i++) g.fillRect(366, 148 + i, Math.round((i / 26) * 20) + 1, 1);
+  g.fillStyle = '#d8b24a'; g.fillRect(364, 146, 2, 32);
+  g.fillStyle = '#e05555';
+  for (let i = 0; i < 18; i++) g.fillRect(364 - Math.round((i / 18) * 14), 150 + i, Math.max(1, Math.round((i / 18) * 14)), 1);
+}
+
 function buildSceneCache() {
   const c = document.createElement('canvas');
   c.width = 960; c.height = 540;
   const g = c.getContext('2d');
   g.setTransform(2, 0, 0, 2, 0, 0);
-  // 天空渐变
-  const skyGrad = g.createLinearGradient(0, 0, 0, WATER_Y);
-  skyGrad.addColorStop(0, '#3f97d6');
-  skyGrad.addColorStop(0.45, '#70c3ec');
-  skyGrad.addColorStop(1, '#c5ecfa');
-  g.fillStyle = skyGrad;
-  g.fillRect(0, 0, W, WATER_Y);
-
-  // 远山（像素阶梯）
-  g.fillStyle = '#3d7d6e';
-  for (let x = 0; x < W; x++) { const y = ridgeYAt(x); g.fillRect(x, y, 1, WATER_Y - y + 1); }
-  g.fillStyle = '#55987f';
-  for (let x = 0; x < W; x++) g.fillRect(x, ridgeYAt(x), 1, 1);
-  // 近岸草丛
-  g.fillStyle = '#2c6658';
-  g.fillRect(0, 112, 480, 6);
-  for (let i = 0; i < 24; i++) { const x = i * 20 + (i % 3) * 5; g.fillRect(x, 108 + (i % 4) * 2, 2, 6); }
-  // 水面渐变
-  const grad = g.createLinearGradient(0, WATER_Y, 0, H);
-  grad.addColorStop(0, '#2f92bd');
-  grad.addColorStop(0.5, '#1c648b');
-  grad.addColorStop(1, '#0a3552');
-  g.fillStyle = grad;
-  g.fillRect(0, WATER_Y, W, H - WATER_Y);
-  // 远山倒影
-  g.fillStyle = 'rgba(8,42,52,.20)';
-  for (let x = 0; x < W; x++) {
-    const d = Math.round((WATER_Y - ridgeYAt(x)) * 0.42);
-    if (d > 0) g.fillRect(x, WATER_Y + 1, 1, d);
+  const sid = (SPOTS[spotIdx] || SPOTS[0]).id;
+  if (sid === 'river') {
+    _fillSky(g, '#3f97d6', '#74c5ee', '#cbf0fb');
+    _sceneRiver(g);
+  } else if (sid === 'dam') {
+    _fillSky(g, '#4a8fbe', '#86bcd9', '#cfe4ee');
+    _sceneDam(g);
+  } else if (sid === 'lake') {
+    _fillSky(g, '#3c8fd8', '#7cc6f0', '#d2effc');
+    _sceneLake(g);
+  } else if (sid === 'sea') {
+    _fillSky(g, '#3b8ed8', '#6cc1ef', '#d7f3fb');
+    _sceneSea(g);
+  } else {
+    _fillSky(g, '#3f97d6', '#70c3ec', '#c5ecfa');
+    _scenePond(g);
   }
-  // 码头 + 钓鱼小人（静态）
+  // 码头 + 钓鱼小人（静态，所有钓点共用；保持点击区域/彩蛋坐标不变）
   drawDockAndFisher(g);
   sceneCache = c;
+  sceneCacheSpot = spotIdx;
 }
 /* ----------------------------- 鱼影 ----------------------------- */
 function rebuildShadows() {
@@ -1747,7 +1901,7 @@ function frame(ts) {
   }
 
   /* ---------- 画 ---------- */
-  if (!sceneCache) buildSceneCache();
+  if (!sceneCache || sceneCacheSpot !== spotIdx) buildSceneCache();   // 换钓点 → 换场景图
   ctx.drawImage(sceneCache, 0, 0, W, H);   // 静态场景（天空/山/水面/码头/小人）一次性贴图
   drawClouds();
   drawWaterAnim();
@@ -2117,7 +2271,7 @@ function openSpots() {
   });
   openModal(`
     <h2>📍 钓鱼地点</h2>
-    <p style="font-size:15px">不同钓点的 <b>咬钩速度</b>、<b>稀有鱼</b>都不一样。<b>收费钓点按分钟租</b>：进去先付 1 分钟，到期自动续租；金币不够就自动回小池塘。</p>
+    <p style="font-size:15px">不同钓点的 <b>画面</b>、<b>咬钩速度</b>、<b>稀有鱼</b>都不一样。<b>收费钓点按分钟租</b>：进去先付 1 分钟，到期自动续租；金币不够就自动回小池塘。</p>
     <div class="moneyRow"><span>💰 金币</span><span><b>¥${coins}</b></span></div>
     <p id="spotRentModal" style="font-size:15px;color:#ffd166;font-weight:800;margin:4px 0 0"></p>
     ${cards}
@@ -2473,7 +2627,7 @@ function openHelp() {
 <p><b>15. 🗑️ 垃圾 / 垃圾桶</b>：咬钩时 <b>42%</b> 概率是垃圾（破靴子、易拉罐、旧轮胎…）。垃圾也会放进鱼篓，但只能在「🗑️ 垃圾桶」卖掉换金币。</p>
 <p><b>16. 😭 没钓上来</b>：收线到 100% 之后，有 <b>5%</b> 的概率会脱钩——鱼就跑了（会弹一个「没钓上来」的提示）。</p>
 <p><b>17. 📖 鱼图鉴</b>：点「📖 鱼图鉴」看看 20 种鱼（+ 隐藏的彩虹鱼）—— 钓到过的会点亮，还记录你钓了几条、最大多大。</p>
-<p><b>18. 📍 钓鱼地点</b>：点顶部的「📍 小池塘」换钓点 —— 共 5 个：小池塘、河边（免费）；大坝 ¥3/分钟、高山湖 ¥8/分钟、海边 ¥20/分钟。收费点<b>按分钟租</b>（进去先付 1 分钟，到期自动续租；金币不够自动回小池塘，提前走不退款）。越贵的地方<b>咬钩越快、稀有鱼越多</b>！</p>
+<p><b>18. 📍 钓鱼地点</b>：点顶部的「📍 小池塘」换钓点 —— 共 5 个：小池塘、河边（免费）；大坝 ¥3/分钟、高山湖 ¥8/分钟、海边 ¥20/分钟。收费点<b>按分钟租</b>（进去先付 1 分钟，到期自动续租；金币不够自动回小池塘，提前走不退款）。每个钓点<b>画面也不一样</b>（小池塘荷叶 / 河边小船 / 大坝泄洪 / 高山湖雪山 / 海边帆船灯塔）—— 越贵的地方<b>咬钩越快、稀有鱼越多</b>！</p>
     <p><b>🥚 彩蛋</b>：一共 <b>12 个</b>，藏在天上、水里、字里和鱼里…… 找到一个，⚙ 设置最下面就会多一个「🥚」！</p>
     <p><b>☀️🌙 昼夜循环</b>：每 <b>7 分钟</b>自动天黑，再过 <b>7 分钟</b>天亮（鱼情面板下面有倒计时）。点太阳 7 下也能手动切换。</p>
 
