@@ -272,7 +272,6 @@ body{margin:0;height:100%}
       <div class="stat">🧺 鱼篓 <b id="bagCount">0</b>/<span id="bagMax">20</span></div>
       <div class="stat">🏆 最大 <b id="bestCatch">—</b></div>
       <div class="stat" onclick="openSpots()" style="cursor:pointer" title="换个钓鱼地点（影响咬钩速度和稀有鱼）">📍 <b id="spotName">小池塘</b><span id="spotRent" style="color:#ffd166;font-weight:800"></span></div>
-      <div class="stat" id="tiredStat" title="😪 劳累度：钓到鱼 +5，脱钩/炸线 +3；不钓鱼时慢慢恢复。越累咬钩越慢、越容易脱钩和炸线；到 100% 要休息到 40% 以下">😪 劳累 <b id="tiredPct">0</b>%</div>
     </div>
     <div class="hdrBtns">
       <button class="hdrBtn" id="btnPause" title="暂停 / 继续 (P)">⏸ 暂停</button>
@@ -302,7 +301,6 @@ body{margin:0;height:100%}
   
       <div style="font-size:15px;color:#8aa9c4;margin-top:6px">👀 水下黑影 = 鱼影，影子越大鱼越大越值钱</div>
       <div id="dayNightLabel" style="font-size:15px;color:#7fa8c9;margin-top:4px"></div>
-      <div id="fatigueNote" style="font-size:15px;color:#7fa8c9;margin-top:4px"></div>
     </div>
     <div class="panel actions">
       <button class="bigBtn" id="btnCast">🎣 抛 竿（空格）</button>
@@ -672,7 +670,7 @@ let stats = { caught:0, earned:0, snapped:0, best:'', trash:0, missed:0, dex:{} 
 
 function save() {
   try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, spotIdx, spotRentLeft: spotRentEnd > t ? Math.ceil(spotRentEnd - t) : 0, fatigue, exhausted, group: playerGroup }));
+    localStorage.setItem(SAVE_KEY, JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, spotIdx, spotRentLeft: spotRentEnd > t ? Math.ceil(spotRentEnd - t) : 0, group: playerGroup }));
   } catch (e) {}
 }
 function applySaveData(d) {
@@ -698,10 +696,6 @@ function applySaveData(d) {
     const _rentLeft = Math.max(0, Math.min(86400, Math.floor(d.spotRentLeft) || 0));
     if (_rentLeft > 0) spotRentEnd = t + _rentLeft; else spotIdx = 0;
   }
-  if (typeof d.fatigue === 'number') fatigue = clamp(Math.round(d.fatigue), 0, 100);
-  exhausted = typeof d.exhausted === 'boolean' ? d.exhausted : fatigue >= 100;
-  fatigueWarned = fatigue >= 70;
-  lastFatigueShown = -1;
   return true;
 }
 function load() {
@@ -732,7 +726,6 @@ function resetDefaults() {
   moodIdx = 1;
   playerGroup = ''; contest = null;
   spotIdx = 0; spotRentEnd = 0; lastSpotRentSec = -1;
-  fatigue = 0; exhausted = false; fatigueWarned = false; lastFatigueShown = -1;
   if ($('#contestBar')) $('#contestBar').classList.remove('show');
 }
 
@@ -955,10 +948,6 @@ function baitLeft(id) { return id === 'worm' ? Infinity : (baitStock[id] || 0); 
 
 /* ----------------------------- 状态 ----------------------------- */
 let state = 'idle';   // idle | casting | waiting | bite | fight | result
-let fatigue = 0;       // 😪 劳累度 0~100：钓得越多越累
-let exhausted = false; // 累到 100 → 必须休息到 40 以下才能继续抛竿
-let fatigueWarned = false;
-let lastFatigueShown = -1;
 let t = 0;            // 全局时间（秒）
 let holding = false;  // 收线按住
 
@@ -1623,47 +1612,6 @@ function moodDesc() {
   return `水下有 <b>${shadows.length}</b> 条鱼影 · 咬钩速度：<b>${m.name}</b> · 大鱼概率：<b>${bigTxt}</b>`;
 }
 
-/* ---- 😪 劳累度 ---- */
-function syncFatigueUI() {
-  const p = Math.round(fatigue);
-  const tp = $('#tiredPct');
-  if (tp) {
-    tp.textContent = p;
-    tp.style.color = p >= 70 ? '#ff6b6b' : (p >= 40 ? '#ffd166' : '#7df0b5');
-  }
-  const note = $('#fatigueNote');
-  if (note) {
-    if (exhausted) note.textContent = '😪 累坏了！先休息，等劳累度降到 40% 以下才能继续抛竿';
-    else if (p <= 0) note.textContent = '😪 劳累度 0% · 精神满满';
-    else note.textContent = '😪 劳累度 ' + p + '%：咬钩速度 -' + Math.round(35 * p / 100) + '% · 脱钩率 +' + Math.round(10 * p / 100) + '% · 炸线率 ×' + (1 + 1.2 * p / 100).toFixed(1);
-  }
-  lastFatigueShown = p;
-}
-function addFatigue(v) {
-  if (v <= 0) return;
-  fatigue = clamp(fatigue + v, 0, 100);
-  if (fatigue >= 70 && !fatigueWarned) { fatigueWarned = true; toast('😪 有点累了… 歇一会儿吧'); }
-  if (fatigue >= 100 && !exhausted) {
-    exhausted = true;
-    toast('😪 累坏了！先歇着，等劳累度降到 40% 以下再钓');
-  }
-  syncFatigueUI();
-}
-function updateFatigue(dt) {
-  const busy = state === 'casting' || state === 'waiting' || state === 'bite' || state === 'fight';
-  if (!busy && fatigue > 0) {
-    fatigue = Math.max(0, fatigue - dt * 1.6);
-    const p = Math.round(fatigue);
-    if (p !== lastFatigueShown) syncFatigueUI();
-  }
-  if (fatigue < 55) fatigueWarned = false;
-  if (exhausted && fatigue <= 40) {
-    exhausted = false; fatigueWarned = false;
-    toast('😪 歇过来了！可以继续钓了');
-    syncHUD();
-  }
-}
-
 /* ---- ⏱ 收费钓点租期 ---- */
 function spotRentLeft() { return spotRentEnd > t ? Math.ceil(spotRentEnd - t) : 0; }
 function syncSpotRentUI() {
@@ -1704,7 +1652,6 @@ function syncHUD() {
   $('#bestCatch').textContent = stats.best || '—';
   const _spn = $('#spotName'); if (_spn) _spn.textContent = (SPOTS[spotIdx] || SPOTS[0]).name;
   syncSpotRentUI();
-  syncFatigueUI();
   const m = MOODS[moodIdx];
   $('#moodName').textContent = m.name;
   $('#moodName').style.color = m.color;
@@ -1841,7 +1788,6 @@ document.addEventListener('visibilitychange', () => {
 /* ----------------------------- 状态切换 ----------------------------- */
 function startCast(x, y) {
   if (state !== 'idle') return;
-  if (exhausted) { toast('😪 太累了… 先歇一会儿（不抛竿就会慢慢恢复）'); return; }
   if (bag.length >= bagMax()) { toast('🧺 鱼篓满了！去市场卖鱼，或者升级鱼篓'); return; }
   // 鱼饵：选了但没货 → 自动换回蚯蚓；选中非蚯蚓就消耗 1 个
   if (baitId !== 'worm' && (baitStock[baitId] || 0) <= 0) {
@@ -1864,7 +1810,7 @@ function scheduleBite() {
   const m = MOODS[moodIdx];
   const rod = RODS[rodIdx];
   const base = rnd(m.bite[0], m.bite[1]);
-  biteAt = t + base / (1 + rod.luck * 0.06) / (m.mult * 0.6 + 0.4) / baitDef(baitId).bite / (SPOTS[spotIdx] || SPOTS[0]).bite / (1 - 0.35 * fatigue / 100);   // 😪 累了咬钩变慢
+  biteAt = t + base / (1 + rod.luck * 0.06) / (m.mult * 0.6 + 0.4) / baitDef(baitId).bite / (SPOTS[spotIdx] || SPOTS[0]).bite;
   state = 'waiting';
   setHint('静静等待… 盯住浮漂');
 }
@@ -1901,7 +1847,6 @@ function missFish(reason) {
 
 function snapLine() {
   stats.snapped++;
-  addFatigue(3);   // 😪 炸线也累
   save();
   const rod = RODS[rodIdx];
   state = 'result';
@@ -1915,7 +1860,6 @@ function snapLine() {
 
 function missCatch(fish) {
   stats.missed = (stats.missed || 0) + 1;
-  addFatigue(3);   // 😪 脱钩也累
   save();
   state = 'result';
   $('#fight').classList.remove('show');
@@ -1926,7 +1870,7 @@ function missCatch(fish) {
       <div class="catchEmoji">😭</div>
       <div class="big">没钓上来！</div>
       <div class="kv">${fish.name} 脱钩跑了…</div>
-      <p>收线到 100% 之后，还有 <b>${Math.round((MISS_CHANCE + 0.10 * fatigue / 100) * 100)}%</b> 的概率会脱钩哦（基础 5%，劳累度越高越容易）。</p>
+      <p>收线到 100% 之后，还有 <b>5%</b> 的概率会脱钩哦。</p>
       <button class="closeBtn" onclick="closeModal()">再来一竿 🎣</button>
     </div>
   `);
@@ -1936,7 +1880,7 @@ function missCatch(fish) {
 
 function catchFish() {
   const fish = fight.fish;
-  if (Math.random() < MISS_CHANCE + 0.10 * fatigue / 100) { missCatch(fish); return; }   // 😭 5% + 劳累加成，没钓上来
+  if (Math.random() < MISS_CHANCE) { missCatch(fish); return; }   // 😭 5% 没钓上来
   const isTrash = !!fish.trash;
   const c = isTrash ? { fishId: fish.id, cm: 0, kg: 0, price: fish.value, trash: true } : makeCatch(fish);
   lastCatch = c;
@@ -1952,7 +1896,6 @@ function catchFish() {
     if (c.price >= 300) bigFishEgg(c.price);   // 🥚 大鱼彩蛋
     if (contest && contest.active) { contest.score += c.price; updateContestBar(); }   // 🏆 大赛计分
   }
-  addFatigue(isTrash ? 4 : 5);   // 😪 钓一条累一点
   save();
 
   state = 'result';
@@ -2057,7 +2000,7 @@ function updateFight(dt) {
     f.rollT += dt;
     while (f.rollT >= ROLL_EVERY) {
       f.rollT -= ROLL_EVERY;
-      if (Math.random() < rod.snap * (1 + 1.2 * fatigue / 100)) { snapLine(); return; }   // 😪 累了更容易炸线
+      if (Math.random() < rod.snap) { snapLine(); return; }
     }
   } else {
     f.rollT = 0;
@@ -2099,9 +2042,6 @@ function frame(ts) {
 
   // ⏱ 收费钓点：租期倒计时 / 到期自动续租
   if (spotRentEnd > 0) spotRentTick();
-
-  // 😪 劳累度：不钓鱼时慢慢恢复
-  updateFatigue(dt);
 
   // 🌗 昼夜亮度平滑过渡
   nightAmt += ((nightMode ? 1 : 0) - nightAmt) * Math.min(1, dt * 2.5);
@@ -2885,7 +2825,6 @@ function openHelp() {
 <p><b>16. 😭 没钓上来</b>：收线到 100% 之后，有 <b>5%</b> 的概率会脱钩——鱼就跑了（会弹一个「没钓上来」的提示）。</p>
 <p><b>17. 📖 鱼图鉴</b>：点「📖 鱼图鉴」看看 20 种鱼（+ 隐藏的彩虹鱼）—— 钓到过的会点亮，还记录你钓了几条、最大多大。</p>
 <p><b>18. 📍 钓鱼地点</b>：点顶部的「📍 小池塘」换钓点 —— 共 5 个：小池塘、河边（免费）；大坝 ¥3/分钟、高山湖 ¥8/分钟、海边 ¥20/分钟。收费点<b>按分钟租</b>（进去先付 1 分钟，到期自动续租；金币不够自动回小池塘，提前走不退款）。每个钓点<b>画面也不一样</b>（小池塘荷叶 / 河边小船 / 大坝泄洪 / 高山湖雪山 / 海边帆船灯塔）—— 越贵的地方<b>咬钩越快、稀有鱼越多</b>！</p>
-    <p><b>19. 😪 劳累度</b>：顶部「😪 劳累」会随钓鱼增长 —— 钓上一条 <b>+5</b>（垃圾 +4），脱钩 / 炸线 <b>+3</b>。越累<b>咬钩越慢</b>（最高 -35%）、越容易<b>脱钩</b>（5% → 15%）和<b>炸线</b>（最高 ×2.2）。不钓鱼的时候会慢慢恢复；到 <b>100%</b> 就累坏啦 —— 必须休息到 <b>40%</b> 以下才能继续抛竿。</p>
     <p><b>🥚 彩蛋</b>：一共 <b>12 个</b>，藏在天上、水里、字里和鱼里…… 找到一个，⚙ 设置最下面就会多一个「🥚」！</p>
     <p><b>☀️🌙 昼夜循环</b>：每 <b>7 分钟</b>自动天黑，再过 <b>7 分钟</b>天亮（鱼情面板下面有倒计时）。点太阳 7 下也能手动切换。</p>
 
@@ -3252,7 +3191,7 @@ const SAVE_CODE_PREFIX = 'pixel-fishing-save-';
 let pendingSaveCode = null;
 
 function currentSaveData() {
-  return JSON.parse(JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, spotIdx, spotRentLeft: spotRentEnd > t ? Math.ceil(spotRentEnd - t) : 0, fatigue, exhausted, group: playerGroup }));
+  return JSON.parse(JSON.stringify({ coins, rodIdx, owned, bag, stats, soundOn, autoCollect, basketIdx, rainbowUnlocked, eggsFound, baitId, baitStock, spotIdx, spotRentLeft: spotRentEnd > t ? Math.ceil(spotRentEnd - t) : 0, group: playerGroup }));
 }
 
 async function saveCodeGet(code) {
