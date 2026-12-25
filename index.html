@@ -2192,6 +2192,7 @@ window.addEventListener('pointerup', () => { holding = false; });
 window.addEventListener('pointercancel', () => { holding = false; });
 
 window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;   // 输入框打字不触发游戏快捷键
   startBgm();
   if (!$('#gate').classList.contains('hide')) return;   // 名字门开着：只让输入框自己处理键盘
   // 🐟 彩蛋：拼出 FISH
@@ -2240,6 +2241,7 @@ function openModal(html, xAction = 'closeModal()') {
   $('#modal').classList.add('show');
 }
 function closeModal() {
+  stopGroupChatPoll();
   $('#modal').classList.remove('show');
   overlayMode = '';
   if (state === 'result') { state = 'idle'; setHint('点击水面抛竿 · 空格 也可以'); }
@@ -3027,13 +3029,19 @@ function contestModalHTML(board, loading) {
   return `
     <h2>🏆 钓鱼大赛</h2>
     <p style="font-size:15px">3 分钟内钓到的鱼按 <b>价值 ¥</b> 计分，越多越好！<br>每天一期（今天：${today}）。</p>
-    <div class="moneyRow"><span>👥 我的组群：<b>${playerGroup ? escHtml(playerGroup) : '未加入'}</b></span><button class="setBtn" onclick="openGroupEdit()">${playerGroup ? '换群' : '加入组群'}</button></div>
+    <div class="moneyRow"><span>👥 我的组群：<b>${playerGroup ? escHtml(playerGroup) : '未加入'}</b></span><span style="display:flex;gap:6px"><button class="setBtn" onclick="openGroupEdit()">${playerGroup ? '换群' : '加入组群'}</button>${playerGroup ? '<button class="setBtn" onclick="openGroupChat()">💬 群聊</button>' : ''}</span></div>
     <div class="moneyRow"><span>🏅 我的今日最佳</span><span><b>${me ? '¥' + me.s : '—'}</b></span></div>
     <button class="closeBtn" onclick="startContest()" style="background:#ffd166;color:#3d2b00;border-color:#a8842a">${active ? '比赛进行中…' : '🏁 开始比赛（3 分钟）'}</button>
     <div style="margin-top:10px;font-weight:700;font-size:16px">📋 今日排行榜</div>
     <div id="contestList">${loading ? '<p style="text-align:center;font-size:15px;color:var(--dim)">加载中…</p>' : contestBoardHTML(board)}</div>
     <div style="margin-top:10px;font-weight:700;font-size:16px">👥 组群榜（今日总分）</div>
     <div id="contestGroupList">${loading ? '' : contestGroupHTML(board)}</div>
+    <div style="display:flex;gap:6px;margin-top:8px">
+      <input id="groupSearchInput" maxlength="20" placeholder="🔍 搜索组群 / 玩家" onkeydown="if(event.key==='Enter'){event.preventDefault();doGroupSearch()}"
+        style="flex:1;min-width:0;font-family:inherit;font-size:15px;background:#0a1a2c;border:2px solid #284a6e;border-radius:0;color:var(--ink);padding:6px 8px;outline:none">
+      <button class="setBtn" onclick="doGroupSearch()">搜索</button>
+    </div>
+    <div id="groupSearchResult"></div>
   `;
 }
 
@@ -3049,6 +3057,178 @@ async function openContest() {
     if (gEl) gEl.innerHTML = contestGroupHTML(board);
   }
 }
+
+/* ---- 💬 组群聊天（GitHub 仓库 group-chat.json） ---- */
+const GROUP_GH = {
+  api: 'https://api.github.com/repos/pixelfish2026/pixel-fishing/contents/group-chat.json',
+  raw: 'https://pixelfish2026.github.io/pixel-fishing/group-chat.json',
+  token: CONTEST_GH.token,
+};
+let groupChat = [];
+let groupChatTimer = null;
+let groupChatSending = false;
+
+async function fetchGroupChat() {
+  try {
+    const r = await fetch(GROUP_GH.api + '?t=' + Date.now(), { cache: 'no-store', headers: { Authorization: 'Bearer ' + GROUP_GH.token, Accept: 'application/vnd.github+json' } });
+    if (r.ok) {
+      const j = await r.json();
+      let arr = [];
+      try { arr = JSON.parse(_unb64u8(j.content || '')); } catch (e) {}
+      return Array.isArray(arr) ? arr : [];
+    }
+  } catch (e) {}
+  try {
+    const r2 = await fetch(GROUP_GH.raw + '?t=' + Date.now(), { cache: 'no-store' });
+    if (r2.ok) { const a = await r2.json(); return Array.isArray(a) ? a : []; }
+  } catch (e) {}
+  return [];
+}
+
+async function postGroupChat(text) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const headers = { Authorization: 'Bearer ' + GROUP_GH.token, Accept: 'application/vnd.github+json' };
+      const gr = await fetch(GROUP_GH.api + '?t=' + Date.now(), { cache: 'no-store', headers });
+      let sha = null, arr = [];
+      if (gr.ok) {
+        const gj = await gr.json();
+        sha = gj.sha;
+        try { arr = JSON.parse(_unb64u8(gj.content || '')); } catch (e) {}
+        if (!Array.isArray(arr)) arr = [];
+      }
+      const now = Date.now();
+      arr = arr.filter(m => m && typeof m.d === 'number' && now - m.d < 7 * 24 * 3600 * 1000).slice(-300);
+      arr.push({ g: playerGroup, n: playerName, t: text, d: now });
+      arr = arr.slice(-300);
+      const body = { message: '💬 组群「' + playerGroup + '」' + playerName + ' 发了一条消息', content: _b64u8(JSON.stringify(arr)) };
+      if (sha) body.sha = sha;
+      const pr = await fetch(GROUP_GH.api, { method: 'PUT', headers: Object.assign({}, headers, { 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+      if (pr.ok) { groupChat = arr; return true; }
+    } catch (e) {}
+  }
+  return false;
+}
+
+function stopGroupChatPoll() { if (groupChatTimer) { clearInterval(groupChatTimer); groupChatTimer = null; } }
+
+function groupChatListHTML() {
+  const q = ((($('#gcSearch') || {}).value) || '').trim().toLowerCase();
+  const now = Date.now();
+  let mine = (groupChat || []).filter(m => m && m.g === playerGroup && (!m.d || now - m.d < 7 * 24 * 3600 * 1000)).sort((a, b) => (a.d || 0) - (b.d || 0));
+  if (q) mine = mine.filter(m => ((m.n || '') + ' ' + (m.t || '')).toLowerCase().includes(q));
+  if (!mine.length) return '<p style="text-align:center;font-size:15px;color:var(--dim);margin:8px 0">' + (q ? '没搜到相关消息…' : '还没有人说话 —— 来发第一条吧！') + '</p>';
+  return mine.slice(-80).map(m => {
+    const own = m.n === playerName;
+    const dd = new Date(m.d);
+    const hhmm = String(dd.getHours()).padStart(2, '0') + ':' + String(dd.getMinutes()).padStart(2, '0');
+    const day = (dd.getMonth() + 1) + '/' + dd.getDate();
+    return '<div style="padding:5px 4px;border-bottom:1px dashed #1d3650' + (own ? ';background:#0e2638' : '') + '">'
+      + '<div style="font-size:14px;color:' + (own ? '#7df0b5' : '#ffd166') + '">' + escHtml(m.n || '?')
+      + '<span style="color:#6f88a0;font-size:12px"> · ' + day + ' ' + hhmm + '</span></div>'
+      + '<div style="font-size:16px;color:var(--ink);word-break:break-word">' + escHtml(m.t || '') + '</div></div>';
+  }).join('');
+}
+
+function renderGroupChat() {
+  const list = $('#gcList');
+  if (!list) return;
+  list.innerHTML = groupChatListHTML();
+  list.scrollTop = list.scrollHeight;
+}
+
+async function refreshGroupChat() {
+  const list = $('#gcList');
+  if (!list) return;
+  groupChat = await fetchGroupChat();
+  renderGroupChat();
+}
+
+window.openGroupChat = function () {
+  if (!playerGroup) { toast('先加入组群才能聊天哦～'); return; }
+  openModal(`
+    <h2>💬 组群聊天 · ${escHtml(playerGroup)}</h2>
+    <p style="font-size:15px;color:#8aa9c4">同一组群的人都能看到（最近 7 天）。</p>
+    <div id="gcList" style="max-height:260px;overflow-y:auto;background:#0a1a2c;border:2px solid #23405e;padding:4px 8px;margin:8px 0"><p style="text-align:center;font-size:15px;color:var(--dim)">加载中…</p></div>
+    <div style="display:flex;gap:6px">
+      <input id="gcInput" maxlength="100" placeholder="说点什么…（Enter 发送）"
+        style="flex:1;min-width:0;font-family:inherit;font-size:16px;background:#0a1a2c;border:2px solid #284a6e;border-radius:0;color:var(--ink);padding:6px 8px;outline:none"
+        onkeydown="if(event.key==='Enter'){event.preventDefault();sendGroupChatMsg()}">
+      <button class="setBtn" onclick="sendGroupChatMsg()">发送</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:6px">
+      <input id="gcSearch" maxlength="20" placeholder="🔍 搜聊天记录"
+        style="flex:1;min-width:0;font-family:inherit;font-size:15px;background:#0a1a2c;border:2px solid #284a6e;border-radius:0;color:var(--ink);padding:5px 8px;outline:none"
+        oninput="renderGroupChat()">
+      <button class="setBtn" onclick="refreshGroupChat()">🔄 刷新</button>
+    </div>
+    <button class="closeBtn" onclick="openContest()">← 返回大赛</button>
+    <button class="closeBtn" onclick="closeModal()">关闭</button>
+  `);
+  refreshGroupChat();
+  stopGroupChatPoll();
+  groupChatTimer = setInterval(() => {
+    if (!$('#gcList')) { stopGroupChatPoll(); return; }
+    refreshGroupChat();
+  }, 8000);
+};
+
+window.sendGroupChatMsg = async function () {
+  if (groupChatSending) return;
+  const inp = $('#gcInput');
+  const txt = ((inp && inp.value) || '').trim().slice(0, 100);
+  if (!txt) { toast('先说点什么吧～'); return; }
+  if (!playerGroup) { toast('先加入组群再聊天哦'); return; }
+  groupChatSending = true;
+  try {
+    const ok = await postGroupChat(txt);
+    if (!ok) { toast('发送失败… 网络开小差了'); return; }
+    if (inp) inp.value = '';
+    await refreshGroupChat();
+  } finally { groupChatSending = false; }
+};
+
+/* ---- 🔍 搜索组群 / 玩家 ---- */
+window.doGroupSearch = function () {
+  const box = $('#groupSearchResult');
+  if (!box) return;
+  const q = ((($('#groupSearchInput') || {}).value) || '').trim().toLowerCase();
+  if (!q) { box.innerHTML = '<p style="font-size:15px;color:var(--dim);text-align:center;margin:6px 0">输入组名或玩家名搜索（今天上榜的）</p>'; return; }
+  const today = contestToday();
+  const list = (contestBoard || []).filter(e => e && e.d === today);
+  const gsum = {}, gmem = {};
+  for (const e of list) { if (!e.g) continue; gsum[e.g] = (gsum[e.g] || 0) + e.s; gmem[e.g] = (gmem[e.g] || 0) + 1; }
+  const gHits = Object.keys(gsum).filter(g => g.toLowerCase().includes(q)).sort((a, b) => gsum[b] - gsum[a]).slice(0, 10);
+  const pHits = list.filter(e => (e.n || '').toLowerCase().includes(q)).sort((a, b) => b.s - a.s).slice(0, 12);
+  window._groupSearchHits = gHits;
+  let out = '';
+  if (gHits.length) {
+    out += '<div style="font-size:14px;color:#8aa9c4;margin:4px 0">👥 匹配的组群</div>';
+    gHits.forEach((g, i) => {
+      out += '<div class="moneyRow"><span><b>' + escHtml(g) + '</b> · ' + gmem[g] + ' 人</span><span><b>¥' + gsum[g] + '</b> '
+        + (g === playerGroup ? '<span style="font-size:14px;color:#7df0b5">我的组</span>' : '<button class="setBtn" onclick="joinGroupByName(' + i + ')">加入</button>')
+        + '</span></div>';
+    });
+  }
+  if (pHits.length) {
+    out += '<div style="font-size:14px;color:#8aa9c4;margin:4px 0">🧑 匹配的玩家</div>';
+    for (const e of pHits) {
+      out += '<div class="moneyRow"><span><b>' + escHtml(e.n) + '</b>' + (e.g ? ' <span style="font-size:14px;color:#7fa8c9">[' + escHtml(e.g) + ']</span>' : '') + '</span><span><b>¥' + (e.s | 0) + '</b></span></div>';
+    }
+  }
+  if (!out) out = '<p style="font-size:15px;color:var(--dim);text-align:center;margin:6px 0">没有找到「' + escHtml(q) + '」相关的组群 / 玩家</p>';
+  box.innerHTML = out;
+};
+
+window.joinGroupByName = function (i) {
+  const g = (window._groupSearchHits || [])[i];
+  if (!g) return;
+  playerGroup = g;
+  save();
+  presenceBeat();
+  toast('👥 你加入了组群「' + g + '」');
+  openContest();
+};
 
 function openGroupEdit() {
   openModal(`
