@@ -2841,6 +2841,7 @@ function openHelp() {
 
 /* ---- 📤 分享 ---- */
 const SHARE_URL = 'https://pixelfish2026.github.io/pixel-fishing/';
+const DONATE_URL = 'https://afdian.com/a/fishgame';   // 🎁 打赏作者（爱发电）
 const SHARE_QR = 'data:image/png;base64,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';
 const SHARE_TEXT = '我做了个游戏《像素钓鱼》🎣 点开就能玩，不用下载！输入名字就有自己的存档，能钓鱼、卖鱼、升级鱼竿，还有 12 个彩蛋 🥚\n' + SHARE_URL;
 
@@ -2863,6 +2864,18 @@ function copyToClipboard(text) {
 }
 function shareMsg(t) { const el = $('#shareMsg'); if (el) el.textContent = t; }
 
+window.openDonate = function () {
+  openModal(`
+    <h2>🎁 打赏作者</h2>
+    <p style="text-align:center">喜欢《像素钓鱼》？如果它让你开心过，欢迎请作者喝杯奶茶、吃条小鱼干～</p>
+    <div style="text-align:center;margin:12px 0">
+      <a class="closeBtn" href="${DONATE_URL}" target="_blank" rel="noopener" style="display:block;text-decoration:none;box-sizing:border-box;background:#ffd166;color:#3d2b00;border-color:#a8842a">💛 去爱发电支持作者</a>
+    </div>
+    <p style="font-size:15px;color:#8aa9c4;text-align:center">会打开爱发电页面（微信 / 支付宝都可以）—— 金额随意、完全自愿，不打赏也能玩全部内容 🎣</p>
+    <button class="closeBtn" onclick="closeModal()">回去钓鱼</button>
+  `);
+};
+
 function openShare() {
   if (state === 'fight' || state === 'bite' || state === 'casting') return;
   openModal(`
@@ -2875,6 +2888,7 @@ function openShare() {
     <button class="closeBtn" onclick="doNativeShare()">📲 分享给朋友</button>
     <div id="shareMsg" style="text-align:center;font-size:15px;color:var(--dim);min-height:18px"></div>
     <p style="font-size:15px;color:#8aa9c4;text-align:center;margin-top:8px">📲 手机：浏览器菜单 →「添加到主屏幕」，以后点图标就能直接进，不用输网址</p>
+    <p style="font-size:15px;color:#8aa9c4;text-align:center;margin-top:4px">🎁 喜欢的话可以 <a href="https://afdian.com/a/fishgame" target="_blank" rel="noopener" style="color:var(--gold);font-weight:800">打赏作者</a></p>
   `);
 }
 
@@ -3300,6 +3314,7 @@ function openSettings() {
     <div class="moneyRow"><span>👤 玩家 <b>${escHtml(playerName)}</b>${playerName === AUTHOR_NAME ? ' 👑' : ''}</span><button class="setBtn" onclick="switchPlayer()">换人</button></div>
     <div class="moneyRow"><span>💾 存档</span><button class="setBtn danger" onclick="askResetSave()">清空存档</button></div>
     <div class="moneyRow"><span>🎫 存档码（4 位数字）</span><button class="setBtn" onclick="openSaveCode()">生成 / 读取</button></div>
+    <div class="moneyRow"><span>🎁 打赏作者</span><button class="setBtn" onclick="openDonate()">去爱发电</button></div>
 
     <div class="letter">
       <div class="letterTitle">💌 感谢信</div>
@@ -3310,6 +3325,7 @@ function openSettings() {
       <p>愿你每次抛竿都有好鱼情，<br>愿你钓到黄金锦鲤的时候开心一整天，<br>愿你的线永远不炸。🎣</p>
       <p class="sign" onclick="signClick()">—— 作者<br>2026 年 12 月 20 日</p>
       <p style="font-size:15px;color:var(--dim);margin-top:6px">如果你在 GitHub 上看到这封信：欢迎来玩，也欢迎告诉我你钓到了什么 🐟</p>
+      <p style="text-align:center;margin-top:10px"><a href="https://afdian.com/a/fishgame" target="_blank" rel="noopener" style="color:var(--gold);font-weight:800;text-decoration:none">🎁 喜欢的话，可以打赏作者（爱发电）</a></p>
     </div>
 
     <p class="bugLine">🐞 如有 bug，请发送至：<a href="mailto:gamea_fish.fa@zohomail.cn" style="color:var(--gold);font-weight:700;text-decoration:none">gamea_fish.fa@zohomail.cn</a></p>

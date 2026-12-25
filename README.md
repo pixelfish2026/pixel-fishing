@@ -1,5 +1,7 @@
 # 🎣 像素钓鱼 · Pixel Fishing
 
+> 🎁 打赏作者（爱发电）：https://afdian.com/a/fishgame
+
 一个像素风的钓鱼小游戏 —— **单个 HTML 文件、零依赖、双击即玩**。
 
 🌐 **在线试玩：<https://pixelfish2026.github.io/pixel-fishing/
