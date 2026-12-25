@@ -266,8 +266,15 @@ body{margin:0;height:100%}
   }  /* 🎨 自绘像素 emoji：把 emoji 字形换成本游戏手绘的 16×16 像素图 */
   .pxe{display:inline-block;height:1.12em;width:auto;vertical-align:-0.15em;image-rendering:pixelated;user-select:none;-webkit-user-drag:none;margin:0 .04em}
   .catchEmoji .pxe{height:1em}
-  /* 按钮方一点：圆角改小（8~10 → 4） */
-  button, .closeBtn, .modalX { border-radius: 4px !important; }
+  /* 复古像素按钮：直角 + 硬边高光 + 像素硬阴影 */
+  button, .closeBtn, .modalX { border-radius: 0 !important; }
+  button:not(.gateSmall), .closeBtn, .modalX {
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.20), inset 0 -2px 0 rgba(0,0,0,.30), 0 3px 0 #050b14;
+  }
+  button:not(.gateSmall):active, .closeBtn:active {
+    transform: translateY(2px);
+    box-shadow: inset 0 2px 0 rgba(255,255,255,.10), inset 0 -2px 0 rgba(0,0,0,.30), 0 1px 0 #050b14;
+  }
 </style>
 </head>
 <body>
